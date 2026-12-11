@@ -8,7 +8,7 @@ The **Salmon Data Package (SDP)** is designed to:
 
 - Be **simple to adopt** with Excel and CSV files
 - Be **tool-friendly** for R/Python packages and custom GPT assistants
-- Be **ontology-aware**, linking columns and codes to the **DFO Salmon Ontology** and related vocabularies
+- Be **ontology-aware**, linking columns and codes to the **Salmon Domain Ontology** (the shared layer), the DFO Salmon Ontology (the DFO-specific layer) and related vocabularies
 - Use a CSV-canonical custom Frictionless Data Package profile with Tabular Data Resource resources
 
 Each SDP instance is a small directory of CSV data files and metadata CSVs that describe the dataset, tables, columns, and controlled codes. Optional metadata can describe procedures and measure-specific logical observation structures for mixed-grain tables. Publication-ready packages include a generated `datapackage.json` descriptor that declares the SDP custom Frictionless profile and agrees with the canonical CSV metadata.
@@ -126,8 +126,9 @@ sdp-spec/
 
 ## Related Projects
 
-- **[metasalmon](https://github.com/DFO-PacSci/metasalmon)** - R package for reading, validating, and working with SDP packages
-- **[dfo-salmon-ontology](https://github.com/DFO-PacSci/dfo-salmon-ontology)** - DFO Salmon Ontology providing semantic definitions
+- **[salmon-domain-ontology](https://github.com/salmon-data-mobilization/salmon-domain-ontology)** - Salmon Domain Ontology, the shared layer of salmon concepts that SDP columns and codes link to
+- **[metasalmon](https://github.com/salmon-data-mobilization/metasalmon)** - R package for reading, validating, and working with SDP packages
+- **[dfo-salmon-ontology](https://github.com/dfo-pacific-science/dfo-salmon-ontology)** - DFO Salmon Ontology, the DFO-specific layer
 
 ## Versioning
 
@@ -141,7 +142,7 @@ To revise the README included in the downloadable template, edit `template-sourc
 
 ## License
 
-See [LICENSE](LICENSE) file for details.
+The Salmon Data Package specification is licensed under the [Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). See [LICENSE](LICENSE) for the full text.
 
 ## Contact
 

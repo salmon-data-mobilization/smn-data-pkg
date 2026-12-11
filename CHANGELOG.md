@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `LICENSE`: the specification is licensed under CC BY 4.0. The repository had no license file, although the README linked to one.
+- `CITATION.cff`, which gives the title, author, abstract, keywords and license that GitHub's citation box and a Zenodo archive of a release read.
+
+### Changed
+- The README names the Salmon Domain Ontology as the shared layer that columns and codes link to, and its Related Projects links point at the current repositories; the old links returned 404.
+
 ## [sdp-0.3.3] - 2026-11-24
 
 ### Changed
