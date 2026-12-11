@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: If you use this specification, please cite it using the metadata from this file.
+type: software
+title: Salmon Data Package Specification
+abstract: >-
+  The Salmon Data Package (SDP) is a lightweight specification for
+  exchanging salmon datasets between scientists, assessment biologists and
+  data stewards. A package is a small directory of CSV data files with CSV
+  metadata that describes the dataset, its tables, its columns and its
+  controlled codes, published as a custom Frictionless Data Package profile.
+  Columns and codes link through IRIs to the Salmon Domain Ontology, the
+  shared layer, and to related vocabularies.
+authors:
+  - given-names: Brett
+    family-names: Johnson
+    affiliation: Pacific Salmon Commission
+    orcid: https://orcid.org/0000-0001-9317-0364
+repository-code: https://github.com/salmon-data-mobilization/smn-data-pkg
+keywords:
+  - salmon
+  - data package
+  - metadata
+  - specification
+  - Frictionless Data
+  - CSV
+  - ontology
+license: CC-BY-4.0
