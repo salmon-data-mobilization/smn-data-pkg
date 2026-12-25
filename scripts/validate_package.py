@@ -28,7 +28,7 @@ PROFILE_URL = generate_artifacts.PROFILE_URL
 SOSA_USED_PROCEDURE = "http://www.w3.org/ns/sosa/usedProcedure"
 
 # The terms of smn and gcdfo, each with its kind: a method, a statistical
-# modifier, a Hyatt estimate type or another term. The file names the commits of
+# modifier, an estimate type or another term. The file names the commits of
 # the ontologies that scripts/build_vocabulary_terms.py made it from, so a
 # verdict needs no network and does not change on the day an ontology does.
 VOCABULARY_TERMS_PATH = (
@@ -839,8 +839,9 @@ class Validator:
                 self.error(f"{place} is absent: {source} does not declare it.")
             elif kind == "estimate_type":
                 self.error(
-                    f"{place} is unreachable: it is a Hyatt estimate type, which grades an "
-                    "estimate and is neither a method nor a statistical modifier."
+                    f"{place} is unreachable: it is gcdfo:EstimateType or a term below it, which "
+                    "classifies the quality of an estimate and is neither a method nor a "
+                    "statistical modifier."
                 )
             elif kind != wanted:
                 self.error(

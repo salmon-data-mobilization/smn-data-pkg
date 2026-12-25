@@ -5,7 +5,7 @@ Purpose: keep one short, reliable map of what starts the system, what is wired i
 ## Build
 
 - Build command(s): `python3 scripts/generate_artifacts.py --write`
-- Vocabulary file of the validator: `python3 scripts/build_vocabulary_terms.py` (needs a network and `requirements-test.txt`)
+- Vocabulary file of the validator: `python3 scripts/build_vocabulary_terms.py` (needs a network and `requirements-test.txt`; to move to newer ontologies, first change `SOURCES` in the script)
 
 ## Test
 

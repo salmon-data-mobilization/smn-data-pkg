@@ -66,7 +66,7 @@ class PackageTermTests(unittest.TestCase):
     def test_an_estimate_type_is_no_method(self) -> None:
         for file, field, value, rule in (
             ("tables.csv", "method_iri", GCDFO + "Type1", METHOD_RULE),
-            ("tables.csv", "protocol_iri", GCDFO + "Type1", METHOD_RULE),
+            ("tables.csv", "protocol_iri", GCDFO + "UnrankedIndexQuality", METHOD_RULE),
             ("dataset.csv", "protocol_iri", GCDFO + "EstimateType", METHOD_RULE),
         ):
             with self.subTest(file=file, field=field):
@@ -74,8 +74,19 @@ class PackageTermTests(unittest.TestCase):
                     self.with_cell("minimal-example", file, field, value),
                     rule,
                     f"metadata/{file} row 2 field {field}: {value} is unreachable",
-                    "Hyatt estimate type",
+                    "it is gcdfo:EstimateType or a term below it",
                 )
+
+    def test_an_estimate_type_is_no_statistical_modifier(self) -> None:
+        self.assertRefused(
+            self.with_cell(
+                "minimal-example", "column_dictionary.csv", "statistical_modifier_iri",
+                GCDFO + "Type1", column_name="NATURAL_SPAWNERS_TOTAL",
+            ),
+            MODIFIER_RULE,
+            f"{GCDFO}Type1 is unreachable",
+            "it is gcdfo:EstimateType or a term below it",
+        )
 
     def test_an_estimate_type_is_no_method_code(self) -> None:
         self.assertRefused(
@@ -93,6 +104,40 @@ class PackageTermTests(unittest.TestCase):
             code_value="TRUE ABUNDANCE (TYPE-1)",
         )
         self.assertEqual([], Validator(package).validate())
+
+    def test_a_method_column_is_one_column_of_one_table(self) -> None:
+        # A second table has a column with the same name, and nothing binds that
+        # one with sosa:usedProcedure. Its codes say how good a value is.
+        package = self.package("mixed-grain-example")
+        names = ("stock_id", "estimate_method")
+        (package / "data" / "ratings.csv").write_text(
+            "stock_id,estimate_method\nfraser_coho,type_1\n", encoding="utf-8"
+        )
+        for file, cells in (
+            (
+                "tables.csv",
+                {"file_name": "data/ratings.csv", "table_label": "Ratings", "primary_key": "stock_id"},
+            ),
+            ("column_dictionary.csv", {}),
+            ("codes.csv", {"code_value": "type_1", "term_iri": GCDFO + "Type1"}),
+        ):
+            path = package / "metadata" / file
+            rows = read_csv(path)
+            source = rows[:1] if cells else [row for row in rows if row["column_name"] in names]
+            added = [{**row, "table_id": "ratings", **cells} for row in source]
+            write_csv(path, rows + added, rows[0].keys())
+        path = package / "datapackage.json"
+        descriptor = json.loads(path.read_text(encoding="utf-8"))
+        resource = copy.deepcopy(descriptor["resources"][-1])
+        resource.update(name="ratings", path="data/ratings.csv")
+        fields = [field for field in resource["schema"]["fields"] if field["name"] in names]
+        resource["schema"] = {"fields": fields, "primaryKey": "stock_id"}
+        descriptor["resources"].append(resource)
+        path.write_text(json.dumps(descriptor), encoding="utf-8")
+
+        validator = Validator(package)
+        self.assertEqual([], validator.validate())
+        self.assertEqual(2, validator.looked_at["method codes of smn or gcdfo"])
 
     def test_a_term_that_is_something_else_is_unreachable(self) -> None:
         self.assertRefused(
@@ -241,6 +286,7 @@ class BuilderTests(unittest.TestCase):
         prefixes = (
             "@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n"
             "@prefix owl: <http://www.w3.org/2002/07/owl#> .\n"
+            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
         )
         return build_vocabulary_terms.classify(
             {
@@ -273,9 +319,12 @@ class BuilderTests(unittest.TestCase):
             gcdfo=f"<{GCDFO}Punned> a skos:Concept ; skos:broader <{PROCEDURE}> .\n"
             f"<{GCDFO}Class> a owl:Class ; skos:broader <{SMN}Counting> .\n"
             f"<{GCDFO}BelowClass> a skos:Concept ; skos:broader <{GCDFO}Class> .\n"
+            f"<{GCDFO}PlainClass> a rdfs:Class ; skos:broader <{SMN}Counting> .\n"
+            f"<{GCDFO}BelowPlainClass> a skos:Concept ; skos:broader <{GCDFO}PlainClass> .\n"
         )
         self.assertEqual("other", terms[GCDFO + "Punned"])
         self.assertEqual("other", terms[GCDFO + "BelowClass"])
+        self.assertEqual("other", terms[GCDFO + "BelowPlainClass"])
 
     def test_a_term_that_only_the_other_vocabulary_names_is_not_declared(self) -> None:
         terms = self.classify(gcdfo=f"<{SMN}Restated> a <{PROCEDURE}> .\n")
