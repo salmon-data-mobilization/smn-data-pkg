@@ -20,11 +20,9 @@ This example package contains metadata for a sample of coho escapement records f
 This example shows semantic fields on one measurement column. `property_iri`,
 `entity_iri`, optional `constraint_iri`, and optional
 `statistical_modifier_iri` are I-ADOPT decomposition fields; `term_iri` is the
-compound-variable pointer and `unit_iri` identifies the unit. The method (an
-aerial survey count) is recorded once at the **table** level
-(`tables.csv.method_iri`) because it applies to the whole observation unit —
-methods describe how observations were made, not what was observed, so they
-never appear in the column dictionary (sdp-0.3.0).
+compound-variable pointer and `unit_iri` identifies the unit.
+
+`tables.csv` has no `method_iri`, because that field is for one method that applies to the whole table, and the two rows here come from different field methods: `Bank Walk` and `Dead Pitch`. The method is in the data, in the column `ENUMERATION_METHODS`. That column is not bound to `sosa:usedProcedure`, because one value can name several methods at once, such as `Stream Walk, Other`, and each code of a bound column needs its own term. A method never goes in the column dictionary, because it says how an observation was made and not what was observed. See [Methods](../../SPECIFICATION.md#methods-and-procedures).
 
 ## Usage
 

@@ -153,6 +153,13 @@ class ExampleIriResolutionTests(unittest.TestCase):
             [row["observation_unit_iri"] for row in read_rows(MINIMAL / "metadata" / "tables.csv")],
         )
 
+    def test_minimal_table_names_a_method_only_if_every_row_uses_it(self) -> None:
+        # The table once named an aerial survey for rows that say "Bank Walk" and "Dead Pitch".
+        [table] = read_rows(MINIMAL / "metadata" / "tables.csv")
+        methods = {row["ENUMERATION_METHODS"] for row in read_rows(MINIMAL / table["file_name"])}
+        self.assertEqual({"Bank Walk", "Dead Pitch"}, methods)
+        self.assertEqual("", table["method_iri"])
+
     def test_mixed_grain_method_codes_use_shared_terms(self) -> None:
         rows = read_rows(MIXED_GRAIN / "metadata" / "codes.csv")
         self.assertEqual(ESTIMATE_METHODS, {row["code_value"]: row["term_iri"] for row in rows})
