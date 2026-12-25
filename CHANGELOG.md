@@ -8,12 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A test keeps each earlier version of the published profile unchanged. The documents call v0.2 frozen, but nothing checked it.
 - `LICENSE`: the specification is licensed under CC BY 4.0. The repository had no license file, although the README linked to one.
 - `CITATION.cff`, which gives the title, author, abstract, keywords and license that GitHub's citation box and a Zenodo archive of a release read.
 - `conformance/`: packages that every SDP validator can run, two that meet every rule and at least one broken package for each rule in `schema/sdp.rules.yaml`, with the expected verdicts in `conformance/sdp-conformance.json`. CI runs `scripts/validate_package.py` on them. The first good package has the license `CC-BY-4.0`, and the second has the Open Government Licence - Canada, `OGL-Canada-2.0` (hub item B-519). The script accepts both and refuses every broken one. `conformance/known-gaps.json` is the place for a broken package that it does not refuse yet (hub item S-01).
 - `vocabulary/method-and-modifier-terms.json`: the terms that the Salmon Domain Ontology (`df2ff25`) and the DFO Salmon Ontology (`9c05ffa`) declare, with one of four kinds for each: a method, a statistical modifier, an estimate type or another term. `scripts/build_vocabulary_terms.py` makes it from those two commits, and CI fails when the file is not what they give (hub item B-517).
 - The rule `shared_vocabulary_terms_exist`: an address in an IRI field that is where a term of `smn` or `gcdfo` would be must be the exact IRI of a term that exists. `scripts/validate_package.py` accepted any absolute IRI there, and metasalmon and metasalmonpy already refuse such a package in strict mode. The list is theirs, `vocabulary/shared-vocabulary-terms.csv` and `.json`, byte for byte, so the three validators give one verdict, with no network. An invented name and another spelling of a real term are errors, and a retired term is a warning. A package that passed before can now fail. The conformance set has two broken packages for the rule.
-- A test keeps each earlier version of the published profile unchanged. The documents call v0.2 frozen, but nothing checked it.
 
 ### Changed
 - The README names the Salmon Domain Ontology as the shared layer that columns and codes link to, and its Related Projects links point at the current repositories; the old links returned 404.
