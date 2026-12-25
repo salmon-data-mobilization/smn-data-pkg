@@ -37,7 +37,7 @@ GCDFO = "https://w3id.org/gcdfo/salmon#"
 INVENTED = "InventedTermXyz123"
 STOCK, UNIT = SMN + "Stock", GCDFO + "ConservationUnit"
 # The examples, each with the number of smn and gcdfo addresses in its metadata.
-EXAMPLES = {"minimal-example": 6, "mixed-grain-example": 2}
+EXAMPLES = {"minimal-example": 5, "mixed-grain-example": 2}
 
 # The first two groups are the cases of metasalmonpy's tests/test_shared_vocabulary_terms.py,
 # so that a spelling gets the same verdict from each validator.

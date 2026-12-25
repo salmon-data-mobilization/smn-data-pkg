@@ -173,8 +173,9 @@ class PackageTermTests(unittest.TestCase):
                 )
 
     def test_each_method_of_the_examples_is_checked(self) -> None:
+        # The minimal example names no method, because its rows come from two methods.
         for example, name, count in (
-            ("minimal-example", "methods and protocols of smn or gcdfo", 1),
+            ("minimal-example", "methods and protocols of smn or gcdfo", 0),
             ("mixed-grain-example", "method codes of smn or gcdfo", 2),
         ):
             with self.subTest(example):
