@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The examples name the QUDT unit with QUDT's own IRI, `http://qudt.org/vocab/unit/INDIV`. They used the `https` form, which opens the same page but is a different IRI, so a join on it finds nothing. No rule changes: a package that uses the `https` form is still valid. A test keeps the examples and templates on the `http` form.
-- The minimal example names its observation unit, `smn:EscapementEstimate`, and passes the strict check of metasalmonpy. Its README links to the quick start in the main README; the old link was dead.
+- The minimal example names its observation unit, `smn:EscapementEstimate`, and passes the strict check of metasalmon and metasalmonpy. Its README links to the quick start in the main README; the old link was dead.
 - The mixed-grain example uses `gcdfo:MarkRecaptureAnalysis` and `gcdfo:ExpansionMathematicalOperations` for its two method codes, with `term_type` `skos_concept`. The old codes were placeholders, which broke the rule that the example teaches.
 - The review file of the mixed-grain example uses the columns `iri` and `decision` and the value `accepted`, which metasalmon and metasalmonpy read. They could not read the old columns.
 - The README of the mixed-grain example says why `observation_unit_iri` is blank and that the strict check refuses a blank. Tests check the new values, the review file and the links of the examples.
