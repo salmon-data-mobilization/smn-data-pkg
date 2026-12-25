@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import contextlib
 import csv
+import io
 import json
 import shutil
 import sys
@@ -18,6 +20,7 @@ from validate_package import (  # noqa: E402
     Validator,
     descriptor_annotation_keys,
     descriptor_field_from_column,
+    main,
 )
 
 import generate_artifacts  # noqa: E402
@@ -154,6 +157,45 @@ class StrictValidationTests(unittest.TestCase):
         path.write_text(json.dumps(descriptor, indent=2) + "\n", encoding="utf-8")
 
         self.assertHasError("licenses must map")
+
+    # datapackage.json may leave out the title of a data resource and the
+    # temporal coverage. One that it carries must be the CSV value (B-516).
+
+    def test_descriptor_resource_title_must_be_the_table_label(self) -> None:
+        self.edit_descriptor(lambda one: data_resource(one).update(title="Another label"))
+        self.assertHasError(
+            "title must match metadata/tables.csv table_label "
+            "'Fraser-area coho escapement estimates (sample)'; found 'Another label'"
+        )
+
+        self.edit_descriptor(lambda one: data_resource(one).pop("title"))
+        self.assertEqual([], self.errors())
+
+    def test_descriptor_temporal_coverage_must_be_the_dataset_dates(self) -> None:
+        self.edit_descriptor(lambda one: one.update(temporal={"start": "1996", "end": "2024"}))
+        self.assertEqual([], self.errors())
+
+        for bound, value in (("start", "1997"), ("end", "2023"), ("end", None)):
+            with self.subTest(bound=bound, value=value):
+                temporal = {"start": "1996", "end": "2024", bound: value}
+                self.edit_descriptor(lambda one: one.update(temporal=temporal))
+                self.assertEqual(1, len(self.errors()))
+                self.assertHasError(
+                    f"temporal.{bound} must match metadata/dataset.csv temporal_{bound}"
+                )
+
+        # Coverage that the dataset does not state is a difference too.
+        set_dataset_cells(self.package_path, {"temporal_end": ""})
+        self.edit_descriptor(lambda one: one.update(temporal={"start": "1996", "end": "2024"}))
+        self.assertHasError("temporal.end must match metadata/dataset.csv temporal_end ''")
+
+    def test_the_command_says_how_many_values_it_compared(self) -> None:
+        passed = self.output()
+        self.assertIn("Checked data resource titles: 1", passed)
+        self.assertIn("Warning: found no temporal values in datapackage.json to check", passed)
+
+        self.edit_descriptor(lambda one: one.update(temporal={"start": "1996", "end": "2024"}))
+        self.assertIn("Checked temporal values in datapackage.json: 2", self.output())
 
     # The license is recommended, not required (Brett, 2026-09-26: most
     # datasets assign none). Until then the validator accepted two licenses,
@@ -395,6 +437,19 @@ class StrictValidationTests(unittest.TestCase):
         )
 
         self.assertEqual([], self.errors())
+
+    def edit_descriptor(self, edit) -> None:
+        path = self.package_path / "datapackage.json"
+        descriptor = json.loads(path.read_text(encoding="utf-8"))
+        edit(descriptor)
+        path.write_text(json.dumps(descriptor, indent=2) + "\n", encoding="utf-8")
+
+    def output(self) -> str:
+        """What the command prints for a package that passes."""
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.assertEqual(0, main([str(self.package_path)]))
+        return printed.getvalue()
 
     def assertHasError(self, expected: str) -> None:
         errors = self.errors()

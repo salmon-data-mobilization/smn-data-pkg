@@ -10,11 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `LICENSE`: the specification is licensed under CC BY 4.0. The repository had no license file, although the README linked to one.
 - `CITATION.cff`, which gives the title, author, abstract, keywords and license that GitHub's citation box and a Zenodo archive of a release read.
-- `conformance/`: packages that every SDP validator can run, one that meets every rule and at least one broken package for each rule in `schema/sdp.rules.yaml`, with the expected verdicts in `conformance/sdp-conformance.json`. CI runs `scripts/validate_package.py` on them. It does not refuse five of them yet: three need it to read a vocabulary, and in two a value in `datapackage.json` disagrees with `metadata/tables.csv` or `metadata/dataset.csv`. `conformance/known-gaps.json` lists them (hub item S-01).
+- `conformance/`: packages that every SDP validator can run, one that meets every rule and at least one broken package for each rule in `schema/sdp.rules.yaml`, with the expected verdicts in `conformance/sdp-conformance.json`. CI runs `scripts/validate_package.py` on them. It does not refuse three of them yet, because it reads no vocabulary. `conformance/known-gaps.json` lists them (hub item S-01).
 
 ### Changed
 - The README names the Salmon Domain Ontology as the shared layer that columns and codes link to, and its Related Projects links point at the current repositories; the old links returned 404.
 - `scripts/validate_package.py` reports a missing data file once and a missing `metadata/codes.csv` once. It also reported the missing file as a header that does not match, and the missing code list as an error for each value in the data. No verdict changes. Each error also carries the id of the rule behind it, in `Validator.error_rule_ids`.
+- `scripts/validate_package.py` refuses a package whose `datapackage.json` gives a data resource another `title` than `table_label` in `metadata/tables.csv`, or another `temporal.start` or `temporal.end` than `metadata/dataset.csv`. It accepted both, and the rule `datapackage_consistent_with_csv_metadata` already forbade them. A `datapackage.json` that leaves the title or the dates out is still valid. For a package that passes, the script now prints how many titles and dates it compared, and warns when it found none (hub item B-516).
 
 ### Fixed
 - The examples name the QUDT unit with QUDT's own IRI, `http://qudt.org/vocab/unit/INDIV`. They used the `https` form, which opens the same page but is a different IRI, so a join on it finds nothing. No rule changes: a package that uses the `https` form is still valid. A test keeps the examples and templates on the `http` form.

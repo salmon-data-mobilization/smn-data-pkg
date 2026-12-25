@@ -118,6 +118,13 @@ class Validator:
         # The schema/sdp.rules.yaml id behind each entry of `errors`, or None
         # for a check no rule states, such as a CSV header or a field's type.
         self.error_rule_ids: list[str | None] = []
+        # How many values each of these checks looked at. A package may leave
+        # them out, and a check that found nothing to look at says nothing
+        # about the package, so main() prints the numbers.
+        self.looked_at = {
+            "data resource titles": 0,
+            "temporal values in datapackage.json": 0,
+        }
 
         self._rule: str | None = None
 
@@ -935,6 +942,7 @@ class Validator:
                     )
             self.validate_descriptor_license(descriptor, dataset)
             self.validate_descriptor_contributors(descriptor, dataset)
+            self.validate_descriptor_temporal(descriptor, dataset)
 
         resources = descriptor.get("resources", [])
         if not isinstance(resources, list):
@@ -1017,6 +1025,24 @@ class Validator:
         ):
             self.error("datapackage.json contributors must include the dataset contact.")
 
+    def validate_descriptor_temporal(self, descriptor: dict, dataset: dict[str, str]) -> None:
+        # A descriptor that leaves a bound out omits it, and one that carries
+        # another value contradicts the CSV. metasalmon and metasalmonpy draw
+        # the same line, here and for the title of a data resource.
+        temporal = descriptor.get("temporal")
+        if not isinstance(temporal, dict):
+            return
+        for bound in ("start", "end"):
+            if bound not in temporal:
+                continue
+            self.looked_at["temporal values in datapackage.json"] += 1
+            expected = normalize_cell(dataset.get(f"temporal_{bound}"))
+            if normalize_cell(temporal[bound]) != expected:
+                self.error(
+                    f"datapackage.json temporal.{bound} must match metadata/dataset.csv "
+                    f"temporal_{bound} {expected!r}; found {temporal[bound]!r}."
+                )
+
     def validate_descriptor_metadata_resources(self, resources_by_path: dict[str, dict]) -> None:
         for table_name in TABLE_ORDER:
             schema = self.schemas[table_name]
@@ -1052,6 +1078,14 @@ class Validator:
             if resource is None:
                 self.error(f"datapackage.json resources must include data resource {path}.")
                 continue
+            if resource.get("title") is not None:
+                self.looked_at["data resource titles"] += 1
+                table_label = normalize_cell(table.get("table_label"))
+                if normalize_cell(resource["title"]) != table_label:
+                    self.error(
+                        f"datapackage.json resource {path} title must match metadata/tables.csv "
+                        f"table_label {table_label!r}; found {resource['title']!r}."
+                    )
             if resource.get("profile") != "tabular-data-resource":
                 self.error(f"datapackage.json resource {path} must use tabular-data-resource.")
             schema = resource.get("schema")
@@ -1319,6 +1353,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         return 1
 
     print(f"Strict SDP validation passed: {args.package_path}")
+    for name, count in validator.looked_at.items():
+        print(f"Checked {name}: {count}" if count else f"Warning: found no {name} to check")
     return 0
 
 

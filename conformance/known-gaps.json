@@ -1,25 +1,17 @@
 {
   "note": "The broken packages that scripts/validate_package.py does not refuse yet, by case id. scripts/run_conformance.py fails when it refuses one that is listed here, so the entry goes in the same change that closes the gap.",
   "gaps": {
-    "datapackage_consistent_with_csv_metadata__table_label": {
-      "reason": "The validator checks the profile, key and fields of a data resource, and does not compare its name, title or description with metadata/tables.csv.",
-      "retires_when": "scripts/validate_package.py compares the title of a data resource with table_label. No hub item asks for that yet; S-01 is the nearest one."
-    },
-    "datapackage_consistent_with_csv_metadata__temporal_start": {
-      "reason": "The validator does not compare temporal in datapackage.json with metadata/dataset.csv.",
-      "retires_when": "scripts/validate_package.py compares temporal.start and temporal.end with temporal_start and temporal_end. No hub item asks for that yet; S-01 is the nearest one."
-    },
     "methods_are_sosa_procedures": {
       "reason": "The validator checks that a method IRI is absolute. It does not read the vocabulary, so it cannot tell a method from an estimate type.",
-      "retires_when": "scripts/validate_package.py checks an IRI against its published vocabulary. No hub item asks for that yet; S-01 is the nearest one."
+      "retires_when": "scripts/validate_package.py checks an IRI against its published vocabulary. Hub item B-517 asks for that."
     },
     "statistical_modifier_is_variable_identity": {
       "reason": "The validator checks that a statistical modifier IRI is absolute. It does not read the vocabulary, so it accepts a method there.",
-      "retires_when": "scripts/validate_package.py checks an IRI against its published vocabulary. No hub item asks for that yet; S-01 is the nearest one."
+      "retires_when": "scripts/validate_package.py checks an IRI against its published vocabulary. Hub item B-517 asks for that."
     },
     "row_varying_procedures_use_codes__estimate_type": {
       "reason": "The validator refuses a procedure code with no term_iri. It does not read the vocabulary, so it accepts an estimate type as the term.",
-      "retires_when": "scripts/validate_package.py checks an IRI against its published vocabulary. No hub item asks for that yet; S-01 is the nearest one."
+      "retires_when": "scripts/validate_package.py checks an IRI against its published vocabulary. Hub item B-517 asks for that."
     }
   }
 }
