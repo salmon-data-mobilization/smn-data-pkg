@@ -176,7 +176,7 @@
       term_iri: https://w3id.org/gcdfo/salmon#SpawnerAbundance
       term_type: owl_class
       property_iri: https://w3id.org/smn/Abundance
-      entity_iri: https://w3id.org/smn/Stock
+      entity_iri: https://w3id.org/smn/SalmonGroup
 
 - id: observation_components_reference_columns
   needs_network: false

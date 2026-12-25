@@ -3,4 +3,4 @@ sdp-conformance,spawner_counts,survey_id,Survey identifier,Identifier for one su
 sdp-conformance,spawner_counts,stock_id,Stock identifier,Identifier for the salmon stock,identifier,string,TRUE,,,,,,,,
 sdp-conformance,spawner_counts,survey_year,Survey year,Year of the survey,temporal,integer,TRUE,,,,,,,,
 sdp-conformance,spawner_counts,survey_method,Survey method,Procedure that produced the count,categorical,string,TRUE,,,,,,,,
-sdp-conformance,spawner_counts,spawners,Spawners,Number of spawners counted,measurement,integer,TRUE,individual,http://qudt.org/vocab/unit/INDIV,https://w3id.org/gcdfo/salmon#SpawnerAbundance,owl_class,https://w3id.org/smn/Abundance,https://w3id.org/smn/Stock,,
+sdp-conformance,spawner_counts,spawners,Spawners,Number of spawners counted,measurement,integer,TRUE,individual,http://qudt.org/vocab/unit/INDIV,https://w3id.org/gcdfo/salmon#SpawnerAbundance,owl_class,https://w3id.org/smn/Abundance,https://w3id.org/smn/SalmonGroup,,

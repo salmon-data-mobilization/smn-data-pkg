@@ -24,6 +24,7 @@ DICTIONARY = MINIMAL / "metadata" / "column_dictionary.csv"
 SPAWNER_COLUMN = "NATURAL_SPAWNERS_TOTAL"
 SPAWNER_ABUNDANCE = "https://w3id.org/gcdfo/salmon#SpawnerAbundance"
 ABUNDANCE = "https://w3id.org/smn/Abundance"
+SALMON_GROUP = "https://w3id.org/smn/SalmonGroup"
 ESCAPEMENT_ESTIMATE = "https://w3id.org/smn/EscapementEstimate"
 YEAR_COLUMN = "ANALYSIS_YR"
 RETURN_YEAR = "https://w3id.org/smn/returnYear"
@@ -142,6 +143,20 @@ class ExampleIriResolutionTests(unittest.TestCase):
         # "Natural" in NuSEDS says where the fish spawn, not their origin.
         self.assertEqual("", row["constraint_iri"])
         self.assertEqual(ABUNDANCE, row["property_iri"])
+
+    def test_a_count_of_spawners_names_the_salmon_group(self) -> None:
+        # What a number counts is a group of fish. Which group it is, such as a
+        # Conservation Unit or a stock, is in a column of its own.
+        counts = {
+            (package.name, row["column_name"]): row["entity_iri"]
+            for package in (MINIMAL, ROOT / "conformance" / "good")
+            for row in read_rows(package / "metadata" / "column_dictionary.csv")
+            if row["column_role"] == "measurement"
+        }
+        self.assertEqual(
+            {("minimal-example", SPAWNER_COLUMN): SALMON_GROUP, ("good", "spawners"): SALMON_GROUP},
+            counts,
+        )
 
     def test_minimal_year_column_says_which_year_it_gives(self) -> None:
         # A brood year and a return year differ by several years for the same fish.
@@ -273,6 +288,7 @@ class ExampleIriResolutionTests(unittest.TestCase):
         for field, iri, expected_type in (
             ("term_iri", row["term_iri"], OWL.Class),
             ("property_iri", row["property_iri"], OWL.Class),
+            ("entity_iri", row["entity_iri"], OWL.Class),
             ("observation_unit_iri", unit, OWL.Class),
             (f"term_iri of {YEAR_COLUMN}", dictionary_row(YEAR_COLUMN)["term_iri"], OWL.DatatypeProperty),
             *methods,
