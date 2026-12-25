@@ -65,7 +65,7 @@ These are the differences found so far. There can be more.
 
 Under a rule that is declared:
 
-- **Other values in `datapackage.json`.** `scripts/validate_package.py` also accepts, and metasalmon and metasalmonpy also refuse, a data resource with another `name` or `description` than `metadata/tables.csv`, a second resource for the same file, a resource for a data file that `metadata/tables.csv` does not declare, and a contact without the `contact_org` of `metadata/dataset.csv`. The other way round, metasalmon and metasalmonpy accept another `column_role`, an extra key in `constraints`, and an entry in `schema.fields` that is not an object. The four cases above stand for these.
+- **Other values in `datapackage.json`.** `scripts/validate_package.py` also accepts, and metasalmon and metasalmonpy also refuse, a data resource with another `name` or `description` than `metadata/tables.csv`, a second resource for the same file, a resource for a data file that `metadata/tables.csv` does not declare, and a contact without the `contact_org` of `metadata/dataset.csv`. The other way round, metasalmon and metasalmonpy accept another `column_role`, an extra key in `constraints`, and an entry in `schema.fields` that is not an object. The first four cases in the table stand for these.
 - **A `component_order` of `4.0`.** `scripts/validate_package.py` and metasalmon refuse it, metasalmon without a rule id. metasalmonpy accepts it.
 - **A `sosa:usedProcedure` component that is not an attribute.** All three refuse it under `observation_components_reference_columns`. `row_varying_procedures_use_codes` states it too, so no package can break only one of the two rules.
 
@@ -74,7 +74,4 @@ Differences that no rule settles, and one that no validator reports:
 - **Data columns in another order than `metadata/column_dictionary.csv`.** `scripts/validate_package.py` refuses that, and metasalmon and metasalmonpy accept it. The rule says that the rows must match the headers, and does not say whether the order counts. Add the case when the specification does.
 - **A package with no `datapackage.json`.** The specification requires the file for a published package, but no rule id says so. `scripts/validate_package.py` refuses the package. metasalmon and metasalmonpy accept it, also in strict mode.
 - **A `specVersion` in `datapackage.json` that differs from `spec_version` in `metadata/dataset.csv`.** None of the three validators refuses it.
-
-One case still to add:
-
-- **A term that its vocabulary does not declare.** metasalmon refuses an invented term by a list that it ships (hub item B-461), and metasalmonpy gets the same list with B-462. Add the case when B-462 has merged.
+- **A term that its vocabulary does not declare**, in a field such as `term_iri`. metasalmon and metasalmonpy refuse it by a list of terms that they ship (hub items B-461 and B-462), and no rule id says so. `scripts/validate_package.py` accepts it. An invented method is another matter: `methods_are_sosa_procedures` covers it.
