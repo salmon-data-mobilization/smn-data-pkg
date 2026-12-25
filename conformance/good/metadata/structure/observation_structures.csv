@@ -1,0 +1,2 @@
+dataset_id,table_id,observation_structure_id,structure_label,structure_description
+sdp-conformance,spawner_counts,spawners_by_year,Spawners by year,One spawner count for each stock and survey year

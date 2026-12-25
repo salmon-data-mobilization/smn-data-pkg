@@ -1,0 +1,5 @@
+dataset_id,table_id,observation_structure_id,component_order,column_name,component_role,component_relation_iri,required_when_observed
+sdp-conformance,spawner_counts,spawners_by_year,1,stock_id,dimension,,TRUE
+sdp-conformance,spawner_counts,spawners_by_year,2,survey_year,dimension,,TRUE
+sdp-conformance,spawner_counts,spawners_by_year,3,survey_method,attribute,http://www.w3.org/ns/sosa/usedProcedure,TRUE
+sdp-conformance,spawner_counts,spawners_by_year,4,spawners,measure,,TRUE

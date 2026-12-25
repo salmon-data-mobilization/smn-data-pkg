@@ -1,0 +1,149 @@
+# The broken packages of the SDP conformance set. Each case starts from
+# `good/`, makes the edits listed here, and must be refused under one rule only.
+# `scripts/build_conformance.py` applies the edits and writes the result to
+# `sdp-conformance.json`. README.md describes the fields and the edits.
+#
+# The first case for a rule has the rule's id. A second case for the same rule
+# adds two underscores and what is different about it.
+
+- id: codes_required_for_categorical_columns
+  needs_network: false
+  change: >-
+    Delete metadata/codes.csv. The component of survey_method also loses its
+    sosa:usedProcedure relation, because that relation needs a code list too and
+    would break row_varying_procedures_use_codes.
+  edits:
+  - delete_file: metadata/codes.csv
+  - set_cell: metadata/structure/observation_components.csv
+    where: {column_name: survey_method}
+    column: component_relation_iri
+    value: ""
+
+- id: code_value_required_without_vocabulary_iri
+  needs_network: false
+  change: Add a row to metadata/codes.csv with no code_value and no vocabulary_iri.
+  edits:
+  - add_row: metadata/codes.csv
+    row:
+      dataset_id: sdp-conformance
+      table_id: spawner_counts
+      column_name: survey_method
+      code_label: No value
+
+- id: measurement_columns_require_iadopt_fields
+  needs_network: false
+  change: Blank the entity_iri of the measurement column spawners.
+  edits:
+  - set_cell: metadata/column_dictionary.csv
+    where: {column_name: spawners}
+    column: entity_iri
+    value: ""
+
+- id: table_file_paths_exist
+  needs_network: false
+  change: Name a data file that is not in the package.
+  edits:
+  - set_cell: metadata/tables.csv
+    where: {table_id: spawner_counts}
+    column: file_name
+    value: data/missing.csv
+
+- id: table_file_paths_exist__outside_package
+  needs_network: false
+  change: Give file_name a path that leaves the package.
+  edits:
+  - set_cell: metadata/tables.csv
+    where: {table_id: spawner_counts}
+    column: file_name
+    value: ../spawner_counts.csv
+
+- id: column_dictionary_matches_data_headers
+  needs_network: false
+  change: Add a column to the data file that metadata/column_dictionary.csv does not list.
+  edits:
+  - add_column: data/spawner_counts.csv
+    column: unlisted
+    value: x
+
+- id: datapackage_consistent_with_csv_metadata
+  needs_network: false
+  change: Change the title in datapackage.json and not in metadata/dataset.csv.
+  edits:
+  - set_descriptor: title
+    value: A title that dataset.csv does not have
+
+- id: observation_structure_files_are_paired
+  needs_network: false
+  change: Delete metadata/structure/observation_components.csv and keep observation_structures.csv.
+  edits:
+  - delete_file: metadata/structure/observation_components.csv
+
+- id: one_measure_per_observation_structure
+  needs_network: false
+  change: Delete the measure component, so the structure has no measure.
+  edits:
+  - delete_row: metadata/structure/observation_components.csv
+    where: {component_role: measure}
+
+- id: observation_components_reference_columns
+  needs_network: false
+  change: Make the sosa:usedProcedure component a dimension. The rule allows only an attribute.
+  edits:
+  - set_cell: metadata/structure/observation_components.csv
+    where: {column_name: survey_method}
+    column: component_role
+    value: dimension
+
+- id: observation_component_order
+  needs_network: false
+  change: Give the last component the order 9, so the sequence has a gap.
+  edits:
+  - set_cell: metadata/structure/observation_components.csv
+    where: {column_name: spawners}
+    column: component_order
+    value: "9"
+
+- id: dimensions_define_measure_grain
+  needs_network: false
+  change: Give two surveys of stock_a the same year, so one dimension tuple has two counts.
+  edits:
+  - set_cell: data/spawner_counts.csv
+    where: {survey_id: s2}
+    column: survey_year
+    value: "2023"
+
+- id: methods_are_sosa_procedures
+  needs_network: true
+  change: Record a Hyatt estimate type as the method of the table.
+  edits:
+  - set_cell: metadata/tables.csv
+    where: {table_id: spawner_counts}
+    column: method_iri
+    value: https://w3id.org/gcdfo/salmon#Type1
+
+- id: statistical_modifier_is_variable_identity
+  needs_network: true
+  change: Record a method as the statistical modifier of spawners.
+  edits:
+  - set_cell: metadata/column_dictionary.csv
+    where: {column_name: spawners}
+    column: statistical_modifier_iri
+    value: https://w3id.org/smn/EnumerationMethod
+
+- id: row_varying_procedures_use_codes
+  needs_network: false
+  change: Blank the term_iri of a code in the sosa:usedProcedure column.
+  edits:
+  - set_cell: metadata/codes.csv
+    where: {code_value: ground_count}
+    column: term_iri
+    value: ""
+
+- id: row_varying_procedures_use_codes__estimate_type
+  needs_network: true
+  change: Record a Hyatt estimate type as the term_iri of a code in the sosa:usedProcedure column.
+  edits:
+  - set_cell: metadata/codes.csv
+    where: {code_value: ground_count}
+    column: term_iri
+    value: https://w3id.org/gcdfo/salmon#Type1

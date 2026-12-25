@@ -1,0 +1,4 @@
+survey_id,stock_id,survey_year,survey_method,spawners
+s1,stock_a,2023,mark_recapture,100
+s2,stock_a,2024,mark_recapture,120
+s3,stock_b,2023,ground_count,40
