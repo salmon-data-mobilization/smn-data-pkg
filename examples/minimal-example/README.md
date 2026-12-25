@@ -20,7 +20,10 @@ This example package contains metadata for a sample of coho escapement records f
 This example shows semantic fields on one measurement column. `property_iri`,
 `entity_iri`, optional `constraint_iri`, and optional
 `statistical_modifier_iri` are I-ADOPT decomposition fields; `term_iri` is the
-compound-variable pointer and `unit_iri` identifies the unit. The method (an
+compound-variable pointer and `unit_iri` identifies the unit. A spawner count is
+about a group of fish, so `entity_iri` is `smn:SalmonGroup`. Which group it is, here
+a population of a Conservation Unit, is in the columns `POP_ID` and `FULL_CU_IN`.
+The method (an
 aerial survey count) is recorded once at the **table** level
 (`tables.csv.method_iri`) because it applies to the whole observation unit —
 methods describe how observations were made, not what was observed, so they
