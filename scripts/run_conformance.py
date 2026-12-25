@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run this repository's validator on the SDP conformance set.
 
-The good package must pass. Each broken package must be refused under the rule
+Each good package must pass. Each broken package must be refused under the rule
 it breaks and no other. `conformance/known-gaps.json` lists the broken packages
 that the validator does not refuse yet; an entry fails here once the validator
 refuses its package, so that the list cannot stay behind.
@@ -33,8 +33,9 @@ def validate(files: dict[str, str]) -> list[tuple[str | None, str]]:
 def problems(conformance: dict, gaps: dict) -> list[str]:
     """Where the validator and the expected verdicts disagree."""
     found = [
-        f"good: refused, and it must pass: {message}"
-        for _, message in validate(package_files(conformance))
+        f"{package or 'good'}: refused, and it must pass: {message}"
+        for package in (None, *(package["id"] for package in conformance["other_good"]))
+        for _, message in validate(package_files(conformance, package))
     ]
     for case in conformance["cases"]:
         errors = validate(package_files(conformance, case["id"]))
@@ -67,8 +68,9 @@ def main() -> int:
         print(f"- {problem}", file=sys.stderr)
     if found:
         return 1
+    good = 1 + len(conformance["other_good"])
     total = len(conformance["cases"])
-    print(f"The good package passed, and {total - len(gaps)} of {total} broken packages were refused.")
+    print(f"{good} good packages passed, and {total - len(gaps)} of {total} broken packages were refused.")
     for case_id, gap in gaps.items():
         print(f"Known gap: {case_id}. {gap['reason']}")
     return 0

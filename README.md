@@ -87,7 +87,7 @@ Adopting the Salmon Data Package specification enables a range of capabilities f
 - Use the [published SDP v0.3 profile](https://salmon-data-mobilization.github.io/smn-data-pkg/profiles/salmon-data-package/v0.3/profile.json) for canonical public schema and rules URLs (the [v0.2 profile](https://salmon-data-mobilization.github.io/smn-data-pkg/profiles/salmon-data-package/v0.2/profile.json) remains published as a frozen contract for already-released packages).
 - Use `SPECIFICATION.md` for the rules that define validity.
 - Run `python3 scripts/validate_package.py examples/minimal-example` for strict publication validation once dependencies from `requirements.txt` are installed.
-- To test another SDP validator, run it on the packages in `conformance/`: one that meets every rule, and at least one broken package for each rule.
+- To test another SDP validator, run it on the packages in `conformance/`: two that meet every rule, and at least one broken package for each rule.
 
 For I-ADOPT (a standard for describing variables by parts) and SOSA procedure guidance, see `docs/i-adopt-integration-guide.md`. For mixed-grain tables and W3C Data Cube alignment, see `docs/observation-structure-guide.md`.
 
@@ -121,7 +121,7 @@ sdp-spec/
 │   ├── minimal-example/
 │   └── mixed-grain-example/
 ├── vocabulary/             # Which smn and gcdfo terms are methods or statistical modifiers, for the validator
-├── conformance/            # One good package and a broken one per rule, for every validator
+├── conformance/            # Two good packages and a broken one per rule, for every validator
 ├── CHANGELOG.md            # Version history
 └── .github/
     └── workflows/          # CI/CD workflows

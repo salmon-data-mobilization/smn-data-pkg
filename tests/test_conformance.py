@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build_conformance  # noqa: E402
 import generate_artifacts  # noqa: E402
 import run_conformance  # noqa: E402
+from validate_package import KNOWN_LICENSES  # noqa: E402
 
 
 def case(conformance: dict, case_id: str) -> dict:
@@ -41,6 +43,16 @@ class ConformanceTests(unittest.TestCase):
         self.assertIn("methods_are_sosa_procedures", declared)
         self.assertEqual(declared, {case["rule"] for case in self.conformance["cases"]})
 
+    def test_a_good_package_states_each_license_with_a_canonical_entry(self) -> None:
+        stated = []
+        for package in (None, *(package["id"] for package in self.conformance["other_good"])):
+            files = build_conformance.package_files(self.conformance, package)
+            (dataset,) = build_conformance.read_rows(files["metadata/dataset.csv"])[1]
+            (entry,) = json.loads(files["datapackage.json"])["licenses"]
+            self.assertEqual(KNOWN_LICENSES[dataset["license"]], entry)
+            stated.append(entry["name"])
+        self.assertEqual(["CC-BY-4.0", "OGL-Canada-2.0"], stated)
+
     def test_the_validator_gives_the_expected_verdicts(self) -> None:
         self.assertEqual("", self.problems())
 
@@ -57,6 +69,12 @@ class ConformanceTests(unittest.TestCase):
         changed = copy.deepcopy(self.conformance)
         del changed["good"]["files"]["metadata/codes.csv"]
         self.assertIn("good: refused", self.problems(changed))
+
+    def test_another_good_package_that_is_refused_is_reported(self) -> None:
+        changed = copy.deepcopy(self.conformance)
+        changed["other_good"][0]["changed_files"]["metadata/codes.csv"] = None
+        self.assertIn("good__ogl_canada_license: refused", self.problems(changed))
+        self.assertNotIn("good: refused", self.problems(changed))
 
     def test_a_refusal_under_another_rule_is_reported(self) -> None:
         changed = copy.deepcopy(self.conformance)
@@ -96,7 +114,7 @@ class ConformanceTests(unittest.TestCase):
         def title(value: str) -> dict:
             return {"set_descriptor": ["title"], "value": value}
 
-        cases = build_conformance.load_cases()
+        cases = [case for case in build_conformance.load_cases() if case["id"][:4] != "good"]
         for edits in ([], [title("Another title"), title("SDP conformance package")]):
             changed = [{**cases[0], "edits": edits}, *cases[1:]]
             with self.subTest(edits=edits):
@@ -139,7 +157,7 @@ class ConformanceTests(unittest.TestCase):
     def test_a_written_package_is_the_one_in_the_set(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             build_conformance.main(["--write-packages", directory])
-            for one in self.conformance["cases"]:
+            for one in [*self.conformance["other_good"], *self.conformance["cases"]]:
                 root = Path(directory) / one["id"]
                 written = {
                     path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")

@@ -1,11 +1,25 @@
-# The broken packages of the SDP conformance set. Each case starts from
-# `good/`, makes the edits listed here, and must be refused under one rule only.
-# `scripts/build_conformance.py` applies the edits and writes the result to
-# `sdp-conformance.json`. README.md describes the fields and the edits.
+# The packages of the SDP conformance set other than `good/`. Each starts from
+# `good/` and makes the edits listed here. `scripts/build_conformance.py` applies
+# the edits and writes the result to `sdp-conformance.json`. README.md describes
+# the fields and the edits.
+#
+# An id that starts with `good__` is another package that meets every rule. All
+# the others are broken packages, and each must be refused under one rule only.
 #
 # The first case for a rule has the rule's id. Where a rule states more than one
 # thing, another case breaks another part of it. Its id adds two underscores and
 # what is different about it.
+
+- id: good__ogl_canada_license
+  needs_network: true
+  change: >-
+    State the license Open Government Licence - Canada in metadata/dataset.csv.
+    datapackage.json then names it OGL-Canada-2.0.
+  edits:
+  - set_cell: metadata/dataset.csv
+    where: {dataset_id: sdp-conformance}
+    column: license
+    value: Open Government Licence - Canada
 
 - id: codes_required_for_categorical_columns
   needs_network: false

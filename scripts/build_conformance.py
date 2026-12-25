@@ -2,7 +2,8 @@
 """Build the SDP conformance set, one file that every validator can run.
 
 `conformance/good/` is a package that meets every rule. `conformance/cases.yaml`
-lists the broken packages, each as a small edit of the good one. This script
+lists the other packages, each as a small edit of the good one: the broken ones,
+and those that meet every rule with another value, such as a license. This script
 applies the edits and writes `conformance/sdp-conformance.json`, which has every
 package and its expected verdict. metasalmon and metasalmonpy vendor that file.
 
@@ -230,10 +231,12 @@ def build(directory: Path = CONFORMANCE_DIR) -> dict:
         )
 
     cases = []
-    seen: set[str] = set()
+    other_good = []
+    seen = {"good"}
     for case in load_cases(directory):
         rule = case["id"].split("__")[0]
-        if rule not in declared:
+        must_pass = rule == "good"
+        if not must_pass and rule not in declared:
             raise ConformanceError(f"{case['id']} breaks no rule in schema/sdp.rules.yaml")
         if case["id"] in seen:
             raise ConformanceError(f"{case['id']} is listed twice")
@@ -246,11 +249,11 @@ def build(directory: Path = CONFORMANCE_DIR) -> dict:
         }
         if not changed:
             raise ConformanceError(f"{case['id']} is the good package: its edits change nothing")
-        cases.append(
+        expected = {"verdict": "accept"} if must_pass else {"rule": rule, "verdict": "refuse"}
+        (other_good if must_pass else cases).append(
             {
                 "id": case["id"],
-                "rule": rule,
-                "verdict": "refuse",
+                **expected,
                 "needs_network": case["needs_network"],
                 "change": case["change"],
                 "changed_files": changed,
@@ -273,6 +276,7 @@ def build(directory: Path = CONFORMANCE_DIR) -> dict:
             "needs_network": True,
             "files": {path: lines(text) for path, text in sorted(good_package.items())},
         },
+        "other_good": other_good,
         "cases": cases,
     }
 
@@ -282,10 +286,11 @@ def lines(text: str | None) -> list[str] | None:
 
 
 def package_files(conformance: dict, case_id: str | None = None) -> dict[str, str]:
-    """The files of the good package, or of one case, by path."""
+    """The files of the good package, or of another package by its id."""
     files = dict(conformance["good"]["files"])
     if case_id is not None:
-        case = next(case for case in conformance["cases"] if case["id"] == case_id)
+        others = [*conformance["other_good"], *conformance["cases"]]
+        case = next(case for case in others if case["id"] == case_id)
         files.update(case["changed_files"])
     return {
         path: "\n".join(content) + "\n" for path, content in files.items() if content is not None
@@ -314,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.write_packages:
         write_package(package_files(conformance), args.write_packages / "good")
-        for case in conformance["cases"]:
+        for case in [*conformance["other_good"], *conformance["cases"]]:
             write_package(package_files(conformance, case["id"]), args.write_packages / case["id"])
         return 0
 
