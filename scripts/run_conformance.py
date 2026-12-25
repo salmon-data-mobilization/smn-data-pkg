@@ -52,6 +52,8 @@ def problems(conformance: dict, gaps: dict) -> list[str]:
                 for rule, message in errors
                 if rule != case["rule"]
             )
+    if not conformance["cases"]:
+        found.append("the set has no broken package, so it shows nothing")
     known = {case["id"] for case in conformance["cases"]}
     found.extend(f"{gap}: in known-gaps.json, and not a case" for gap in gaps if gap not in known)
     return found

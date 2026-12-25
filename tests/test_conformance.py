@@ -89,6 +89,23 @@ class ConformanceTests(unittest.TestCase):
             self.problems(gaps={**self.gaps, "no_such_case": {}}),
         )
 
+    def test_a_set_with_no_broken_package_is_reported(self) -> None:
+        self.assertIn("no broken package", self.problems({**self.conformance, "cases": []}, {}))
+
+    def test_a_case_that_is_the_good_package_stops_the_build(self) -> None:
+        def title(value: str) -> dict:
+            return {"set_descriptor": ["title"], "value": value}
+
+        cases = build_conformance.load_cases()
+        for edits in ([], [title("Another title"), title("SDP conformance package")]):
+            changed = [{**cases[0], "edits": edits}, *cases[1:]]
+            with self.subTest(edits=edits):
+                with mock.patch.object(build_conformance, "load_cases", return_value=changed):
+                    with self.assertRaisesRegex(
+                        build_conformance.ConformanceError, "its edits change nothing"
+                    ):
+                        build_conformance.build()
+
     def test_a_rule_with_no_broken_package_stops_the_build(self) -> None:
         bundle = generate_artifacts.load_schema_bundle()
         bundle["rules"]["rules"].append({"id": "brand_new_rule"})

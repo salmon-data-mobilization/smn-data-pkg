@@ -244,6 +244,8 @@ def build(directory: Path = CONFORMANCE_DIR) -> dict:
             for path in sorted({*good_package, *package})
             if package.get(path) != good_package.get(path)
         }
+        if not changed:
+            raise ConformanceError(f"{case['id']} is the good package: its edits change nothing")
         cases.append(
             {
                 "id": case["id"],
