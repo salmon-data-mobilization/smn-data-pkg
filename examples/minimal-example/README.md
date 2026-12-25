@@ -22,7 +22,7 @@ This example shows semantic fields on one measurement column. `property_iri`,
 `statistical_modifier_iri` are I-ADOPT decomposition fields; `term_iri` is the
 compound-variable pointer and `unit_iri` identifies the unit.
 
-`tables.csv` has no `method_iri`, because that field is for one method that applies to the whole table, and the two rows here come from different field methods: `Bank Walk` and `Dead Pitch`. The method is in the data, in the column `ENUMERATION_METHODS`. That column is not bound to `sosa:usedProcedure`, because one value can name several methods at once, such as `Stream Walk, Other`, and each code of a bound column needs its own term. A method never goes in the column dictionary, because it says how an observation was made and not what was observed. See [Methods](../../SPECIFICATION.md#methods-and-procedures).
+`tables.csv` has no `method_iri`, because that field is for one method that applies to the whole table, and the two rows here come from different field methods: `Bank Walk` and `Dead Pitch`. The field method is in the data, in the column `ENUMERATION_METHODS`, and the method that made the estimate, which also differs between the rows, is in `ESTIMATE_METHOD`. The first column is not bound to `sosa:usedProcedure`, because one value can name several methods at once, such as `Stream Walk, Other`, and each code of a bound column needs its own term. The second is not bound either, because some of its codes, such as `Not Applicable`, name no method. A method never goes in the column dictionary, because it says how an observation was made and not what was observed. See [Methods](../../SPECIFICATION.md#methods-and-procedures).
 
 ## Usage
 

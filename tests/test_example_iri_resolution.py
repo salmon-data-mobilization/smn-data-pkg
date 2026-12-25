@@ -280,6 +280,7 @@ class ExampleIriResolutionTests(unittest.TestCase):
         for field, iri, expected_type in (
             ("term_iri", row["term_iri"], OWL.Class),
             ("property_iri", row["property_iri"], OWL.Class),
+            ("entity_iri", row["entity_iri"], OWL.Class),
             ("observation_unit_iri", unit, OWL.Class),
             (f"term_iri of {YEAR_COLUMN}", dictionary_row(YEAR_COLUMN)["term_iri"], OWL.DatatypeProperty),
             *methods,
