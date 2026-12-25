@@ -1,4 +1,4 @@
-"""A published profile version never changes: compare each one with a recorded checksum."""
+"""An earlier published profile version never changes: compare each version before the current one with a recorded checksum."""
 
 from __future__ import annotations
 
