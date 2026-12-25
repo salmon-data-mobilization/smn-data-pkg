@@ -105,8 +105,8 @@
           },
           {
             "name": "ANALYSIS_YR",
-            "title": "Run year",
-            "description": "Brood/run year of escapement estimate",
+            "title": "Analysis year",
+            "description": "The year the estimate is for. Surveys may have continued into the following calendar year.",
             "type": "integer",
             "constraints": {
               "required": true

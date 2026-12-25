@@ -25,6 +25,8 @@ SPAWNER_COLUMN = "NATURAL_SPAWNERS_TOTAL"
 SPAWNER_ABUNDANCE = "https://w3id.org/gcdfo/salmon#SpawnerAbundance"
 ABUNDANCE = "https://w3id.org/smn/Abundance"
 ESCAPEMENT_ESTIMATE = "https://w3id.org/smn/EscapementEstimate"
+YEAR_COLUMN = "ANALYSIS_YR"
+RETURN_YEAR = "https://w3id.org/smn/returnYear"
 ESTIMATE_METHODS = {
     "mark_recapture": "https://w3id.org/gcdfo/salmon#MarkRecaptureAnalysis",
     "expanded_count": "https://w3id.org/gcdfo/salmon#ExpansionMathematicalOperations",
@@ -38,16 +40,11 @@ def read_rows(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(source))
 
 
-def spawner_row() -> dict[str, str]:
+def dictionary_row(column: str) -> dict[str, str]:
     """Select by column name so CSV row order cannot change the assertion."""
-    with DICTIONARY.open(newline="", encoding="utf-8") as source:
-        rows = [
-            row
-            for row in csv.DictReader(source)
-            if row["column_name"] == SPAWNER_COLUMN
-        ]
+    rows = [row for row in read_rows(DICTIONARY) if row["column_name"] == column]
     if len(rows) != 1:
-        raise AssertionError(f"expected one {SPAWNER_COLUMN} row, found {len(rows)}")
+        raise AssertionError(f"expected one {column} row, found {len(rows)}")
     return rows[0]
 
 
@@ -139,12 +136,16 @@ def fetch_turtle(iri: str) -> Graph:
 
 class ExampleIriResolutionTests(unittest.TestCase):
     def test_minimal_spawner_row_uses_selected_terms(self) -> None:
-        row = spawner_row()
+        row = dictionary_row(SPAWNER_COLUMN)
         self.assertEqual(SPAWNER_ABUNDANCE, row["term_iri"])
         self.assertEqual("owl_class", row["term_type"])
         # "Natural" in NuSEDS says where the fish spawn, not their origin.
         self.assertEqual("", row["constraint_iri"])
         self.assertEqual(ABUNDANCE, row["property_iri"])
+
+    def test_minimal_year_column_says_which_year_it_gives(self) -> None:
+        # A brood year and a return year differ by several years for the same fish.
+        self.assertEqual(RETURN_YEAR, dictionary_row(YEAR_COLUMN)["term_iri"])
 
     def test_minimal_table_names_its_observation_unit(self) -> None:
         self.assertEqual(
@@ -197,7 +198,7 @@ class ExampleIriResolutionTests(unittest.TestCase):
             self.assertEqual(["other.md#quickstart", "missing.md", "#nowhere"], dead_relative_links(page))
 
     def test_examples_and_templates_name_qudt_terms_with_http(self) -> None:
-        self.assertEqual("http://qudt.org/vocab/unit/INDIV", spawner_row()["unit_iri"])
+        self.assertEqual("http://qudt.org/vocab/unit/INDIV", dictionary_row(SPAWNER_COLUMN)["unit_iri"])
         for name in ("examples", "templates"):
             with self.subTest(directory=name):
                 self.assertTrue(list((ROOT / name).rglob("*.csv")))
@@ -263,7 +264,7 @@ class ExampleIriResolutionTests(unittest.TestCase):
             raise unittest.SkipTest(f"cannot reach known-good {ABUNDANCE}: {error}") from error
         require_rdf_type(abundance_graph, ABUNDANCE, OWL.Class)
 
-        row = spawner_row()
+        row = dictionary_row(SPAWNER_COLUMN)
         methods = [
             (f"codes.csv {code['code_value']}", code["term_iri"], SKOS.Concept)
             for code in read_rows(MIXED_GRAIN / "metadata" / "codes.csv")
@@ -273,6 +274,7 @@ class ExampleIriResolutionTests(unittest.TestCase):
             ("term_iri", row["term_iri"], OWL.Class),
             ("property_iri", row["property_iri"], OWL.Class),
             ("observation_unit_iri", unit, OWL.Class),
+            (f"term_iri of {YEAR_COLUMN}", dictionary_row(YEAR_COLUMN)["term_iri"], OWL.DatatypeProperty),
             *methods,
         ):
             with self.subTest(field=field, iri=iri):
