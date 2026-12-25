@@ -84,10 +84,15 @@ def apply_edit(files: dict[str, str], edit: dict) -> None:
     operation = named.pop()
 
     if operation == "set_descriptor":
+        # The keys and list positions that lead to one value of datapackage.json.
         descriptor = json.loads(files[DESCRIPTOR])
-        if descriptor[edit["set_descriptor"]] == edit["value"]:
+        *parents, last = edit["set_descriptor"]
+        parent = descriptor
+        for step in parents:
+            parent = parent[step]
+        if parent[last] == edit["value"]:
             raise ConformanceError(f"this edit changes nothing: {edit}")
-        descriptor[edit["set_descriptor"]] = edit["value"]
+        parent[last] = edit["value"]
         files[DESCRIPTOR] = json_text(descriptor)
         return
 

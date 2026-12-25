@@ -3,8 +3,9 @@
 # `scripts/build_conformance.py` applies the edits and writes the result to
 # `sdp-conformance.json`. README.md describes the fields and the edits.
 #
-# The first case for a rule has the rule's id. A second case for the same rule
-# adds two underscores and what is different about it.
+# The first case for a rule has the rule's id. Where a rule states more than one
+# thing, another case breaks another part of it. Its id adds two underscores and
+# what is different about it.
 
 - id: codes_required_for_categorical_columns
   needs_network: false
@@ -65,12 +66,34 @@
     column: unlisted
     value: x
 
+- id: column_dictionary_matches_data_headers__missing_column
+  needs_network: false
+  change: Add a row to metadata/column_dictionary.csv for a column that the data file does not have.
+  edits:
+  - add_row: metadata/column_dictionary.csv
+    row:
+      dataset_id: sdp-conformance
+      table_id: spawner_counts
+      column_name: absent
+      column_label: Absent
+      column_description: A column that the data file does not have
+      column_role: attribute
+      value_type: string
+      required: "FALSE"
+
 - id: datapackage_consistent_with_csv_metadata
   needs_network: false
   change: Change the title in datapackage.json and not in metadata/dataset.csv.
   edits:
-  - set_descriptor: title
+  - set_descriptor: [title]
     value: A title that dataset.csv does not have
+
+- id: datapackage_consistent_with_csv_metadata__field_type
+  needs_network: false
+  change: Give survey_year another type in datapackage.json than in metadata/column_dictionary.csv.
+  edits:
+  - set_descriptor: [resources, -1, schema, fields, 2, type]
+    value: string
 
 - id: observation_structure_files_are_paired
   needs_network: false
@@ -85,6 +108,30 @@
   - delete_row: metadata/structure/observation_components.csv
     where: {component_role: measure}
 
+- id: one_measure_per_observation_structure__unbound_measurement
+  needs_network: false
+  change: Add a measurement column that is the measure of no structure.
+  edits:
+  - add_column: data/spawner_counts.csv
+    column: jacks
+    value: "1"
+  - add_row: metadata/column_dictionary.csv
+    row:
+      dataset_id: sdp-conformance
+      table_id: spawner_counts
+      column_name: jacks
+      column_label: Jacks
+      column_description: Number of jacks counted
+      column_role: measurement
+      value_type: integer
+      required: "TRUE"
+      unit_label: individual
+      unit_iri: http://qudt.org/vocab/unit/INDIV
+      term_iri: https://w3id.org/gcdfo/salmon#SpawnerAbundance
+      term_type: owl_class
+      property_iri: https://w3id.org/smn/Abundance
+      entity_iri: https://w3id.org/smn/Stock
+
 - id: observation_components_reference_columns
   needs_network: false
   change: Make the sosa:usedProcedure component a dimension. The rule allows only an attribute.
@@ -93,6 +140,20 @@
     where: {column_name: survey_method}
     column: component_role
     value: dimension
+
+- id: observation_components_reference_columns__unknown_column
+  needs_network: false
+  change: Add a component for a column that the table does not have.
+  edits:
+  - add_row: metadata/structure/observation_components.csv
+    row:
+      dataset_id: sdp-conformance
+      table_id: spawner_counts
+      observation_structure_id: spawners_by_year
+      component_order: "5"
+      column_name: not_a_column
+      component_role: attribute
+      required_when_observed: "FALSE"
 
 - id: observation_component_order
   needs_network: false
@@ -103,6 +164,20 @@
     column: component_order
     value: "9"
 
+- id: observation_component_order__column_bound_twice
+  needs_network: false
+  change: Bind stock_id a second time in the same structure.
+  edits:
+  - add_row: metadata/structure/observation_components.csv
+    row:
+      dataset_id: sdp-conformance
+      table_id: spawner_counts
+      observation_structure_id: spawners_by_year
+      component_order: "5"
+      column_name: stock_id
+      component_role: attribute
+      required_when_observed: "FALSE"
+
 - id: dimensions_define_measure_grain
   needs_network: false
   change: Give two surveys of stock_a the same year, so one dimension tuple has two counts.
@@ -111,6 +186,43 @@
     where: {survey_id: s2}
     column: survey_year
     value: "2023"
+
+- id: dimensions_define_measure_grain__not_required
+  needs_network: false
+  change: Set required_when_observed to FALSE for the dimension stock_id.
+  edits:
+  - set_cell: metadata/structure/observation_components.csv
+    where: {column_name: stock_id}
+    column: required_when_observed
+    value: "FALSE"
+
+- id: dimensions_define_measure_grain__empty_dimension
+  needs_network: false
+  change: >-
+    Leave the year of one survey empty. survey_year also stops being a required
+    column, so that the empty cell breaks this rule only.
+  edits:
+  - set_cell: data/spawner_counts.csv
+    where: {survey_id: s2}
+    column: survey_year
+    value: ""
+  - set_cell: metadata/column_dictionary.csv
+    where: {column_name: survey_year}
+    column: required
+    value: "FALSE"
+
+- id: dimensions_define_measure_grain__no_dimension
+  needs_network: false
+  change: Make both dimensions attributes, so the structure has no dimension.
+  edits:
+  - set_cell: metadata/structure/observation_components.csv
+    where: {column_name: stock_id}
+    column: component_role
+    value: attribute
+  - set_cell: metadata/structure/observation_components.csv
+    where: {column_name: survey_year}
+    column: component_role
+    value: attribute
 
 - id: methods_are_sosa_procedures
   needs_network: true

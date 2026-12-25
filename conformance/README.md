@@ -2,7 +2,7 @@
 
 Three validators check a Salmon Data Package: `scripts/validate_package.py` here, metasalmon in R and metasalmonpy in Python. This folder holds the packages that all three run, so that a rule means the same thing in each.
 
-There is one package that meets every rule, and at least one broken package for each rule in `schema/sdp.rules.yaml`. Each broken package is the good one with one small change, and it breaks that rule and no other. `codes_required_for_categorical_columns` needs two changes, and its entry says why. All the data is invented.
+There is one package that meets every rule, and at least one broken package for each rule in `schema/sdp.rules.yaml`. Where a rule states more than one thing, there can be a broken package for each. A broken package is the good one with one small change, and it breaks that rule and no other. A few need a second edit, and `change` says why. All the data is invented.
 
 | File | What it is | Edited by hand |
 |---|---|---|
@@ -26,7 +26,7 @@ CI runs the second and the fourth. A rule added to `schema/sdp.rules.yaml` fails
 
 `good.files` has the text of each file of the good package, as a list of lines. A case has these fields:
 
-- `id`: the rule's id. A second case for the same rule adds two underscores and what is different about it.
+- `id`: the rule's id. Another case for the same rule adds two underscores and what is different about it.
 - `rule`: the only rule the package breaks.
 - `verdict`: always `refuse`.
 - `needs_network`: `true` if a validator can decide the case only by reading a published vocabulary.
@@ -47,4 +47,7 @@ A validator that does not refuse a case yet lists it as a known gap, with what w
 
 ## What is not in the set
 
-No case has an IRI that its vocabulary does not declare. metasalmon refuses an invented term by a list that it ships (hub item B-461), and metasalmonpy gets the same list with B-462. Add the case when B-462 has merged.
+- **A term that its vocabulary does not declare.** metasalmon refuses an invented term by a list that it ships (hub item B-461), and metasalmonpy gets the same list with B-462. Add the case when B-462 has merged.
+- **Data columns in another order than `metadata/column_dictionary.csv`.** `scripts/validate_package.py` refuses that, and metasalmon and metasalmonpy accept it. The rule says that the rows must match the headers, and does not say whether the order counts. Add the case when the specification does.
+- **A package with no `datapackage.json`.** The specification requires the file for a published package, but no rule id says so. `scripts/validate_package.py` refuses the package. metasalmon and metasalmonpy accept it, also in strict mode.
+- **A `specVersion` in `datapackage.json` that differs from `spec_version` in `metadata/dataset.csv`.** None of the three validators refuses it.
