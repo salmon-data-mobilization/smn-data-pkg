@@ -28,4 +28,4 @@ the authoritative statement of which method produces which measure.
 The files under `reproducibility/` are optional sidecars. They preserve review
 and workflow context but do not alter SDP observation semantics.
 
-In `reproducibility/reviewed_semantic_selections.csv` the strict check reads the columns `iri` and `decision`, and only the rows whose `decision` is `accepted`. An export to EML needs more columns than this example has.
+metasalmon and metasalmonpy read the columns `iri` and `decision` of `reproducibility/reviewed_semantic_selections.csv`, and only the rows whose `decision` is `accepted`. Their strict check does so from the first release after 0.6.3. An export to EML needs more columns than this example has.
