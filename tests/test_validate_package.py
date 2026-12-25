@@ -271,7 +271,10 @@ class StrictValidationTests(unittest.TestCase):
         set_dictionary_cells(
             self.package_path,
             "NATURAL_SPAWNERS_TOTAL",
-            {"statistical_modifier_iri": PLACEHOLDER_STATISTICAL_MODIFIER_IRI},
+            {
+                "constraint_iri": "https://w3id.org/smn/SpawnerStageContext",
+                "statistical_modifier_iri": PLACEHOLDER_STATISTICAL_MODIFIER_IRI,
+            },
         )
         carried = carry_annotation_keys(
             self.package_path, "NATURAL_SPAWNERS_TOTAL", MIRROR_ANNOTATION_KEYS

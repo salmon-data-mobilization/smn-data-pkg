@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The minimal example names its observation unit, `smn:EscapementEstimate`, and passes the strict check of metasalmon and metasalmonpy. Its README links to the quick start in the main README; the old link was dead.
 - The mixed-grain example uses `gcdfo:MarkRecaptureAnalysis` and `gcdfo:ExpansionMathematicalOperations` for its two method codes, with `term_type` `skos_concept`. The old codes were placeholders, which broke the rule that the example teaches.
 - The review file of the mixed-grain example uses the columns `iri` and `decision` and the value `accepted`, which metasalmon and metasalmonpy read. They could not read the old columns.
+- The minimal example no longer gives `NATURAL_SPAWNERS_TOTAL` the constraint `smn:NaturalOrigin`, and describes the count as NuSEDS does. "Natural" there says where the fish spawn, not their origin (hub item B-532).
 - The README of the mixed-grain example says why `observation_unit_iri` is blank and that the strict check refuses a blank. Tests check the new values, the review file and the links of the examples.
 
 ## [sdp-0.3.3] - 2026-11-24

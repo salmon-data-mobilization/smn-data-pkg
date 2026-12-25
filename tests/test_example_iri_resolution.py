@@ -23,7 +23,6 @@ DICTIONARY = MINIMAL / "metadata" / "column_dictionary.csv"
 # The spawner count in this example is named NATURAL_SPAWNERS_TOTAL in the CSV.
 SPAWNER_COLUMN = "NATURAL_SPAWNERS_TOTAL"
 SPAWNER_ABUNDANCE = "https://w3id.org/gcdfo/salmon#SpawnerAbundance"
-NATURAL_ORIGIN = "https://w3id.org/smn/NaturalOrigin"
 ABUNDANCE = "https://w3id.org/smn/Abundance"
 ESCAPEMENT_ESTIMATE = "https://w3id.org/smn/EscapementEstimate"
 ESTIMATE_METHODS = {
@@ -137,7 +136,8 @@ class ExampleIriResolutionTests(unittest.TestCase):
         row = spawner_row()
         self.assertEqual(SPAWNER_ABUNDANCE, row["term_iri"])
         self.assertEqual("owl_class", row["term_type"])
-        self.assertEqual(NATURAL_ORIGIN, row["constraint_iri"])
+        # "Natural" in NuSEDS says where the fish spawn, not their origin.
+        self.assertEqual("", row["constraint_iri"])
         self.assertEqual(ABUNDANCE, row["property_iri"])
 
     def test_minimal_table_names_its_observation_unit(self) -> None:
@@ -265,7 +265,6 @@ class ExampleIriResolutionTests(unittest.TestCase):
         unit = read_rows(MINIMAL / "metadata" / "tables.csv")[0]["observation_unit_iri"]
         for field, iri, expected_type in (
             ("term_iri", row["term_iri"], OWL.Class),
-            ("constraint_iri", row["constraint_iri"], SKOS.Concept),
             ("property_iri", row["property_iri"], OWL.Class),
             ("observation_unit_iri", unit, OWL.Class),
             *methods,
