@@ -80,14 +80,29 @@ def unread_selections(path: Path) -> list[str]:
     ]
 
 
+def heading_anchors(page: Path) -> set[str]:
+    """The anchors that GitHub gives the headings of a Markdown page."""
+    anchors: set[str] = set()
+    for heading in re.findall(r"^#{1,6}[ \t]+(.+?)[ \t#]*$", page.read_text(encoding="utf-8"), re.M):
+        anchor = re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
+        repeat = sum(1 for known in anchors if re.fullmatch(re.escape(anchor) + r"(-\d+)?", known))
+        anchors.add(f"{anchor}-{repeat}" if repeat else anchor)
+    return anchors
+
+
 def dead_relative_links(page: Path) -> list[str]:
-    """Each relative Markdown link of ``page`` whose file does not exist."""
-    return [
-        link
-        for link in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8"))
-        if not re.match(r"[a-z][a-z0-9+.-]*:|#", link)
-        and not (page.parent / urldefrag(link).url).exists()
-    ]
+    """Each relative Markdown link of ``page`` whose file, or heading in a Markdown file, does not exist."""
+    dead = []
+    for link in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8")):
+        if re.match(r"[a-z][a-z0-9+.-]*:", link):
+            continue
+        path, anchor = urldefrag(link)
+        target = page.parent / path if path else page
+        if not target.exists():
+            dead.append(link)
+        elif anchor and target.suffix == ".md" and anchor.lower() not in heading_anchors(target):
+            dead.append(link)
+    return dead
 
 
 def https_qudt_terms(directory: Path) -> list[str]:
@@ -162,6 +177,18 @@ class ExampleIriResolutionTests(unittest.TestCase):
         for page in pages:
             with self.subTest(page=page.relative_to(ROOT).as_posix()):
                 self.assertEqual([], dead_relative_links(page))
+
+    def test_a_dead_file_or_heading_link_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "other.md").write_text("# Quick Start\n\n## Notes\n\n## Notes\n", encoding="utf-8")
+            page = Path(folder) / "page.md"
+            page.write_text(
+                "## Here & there\n"
+                "[a](other.md) [b](other.md#quick-start) [c](other.md#notes-1) [d](#here--there) "
+                "[e](https://example.org/x#y) [f](other.md#quickstart) [g](missing.md) [h](#nowhere)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(["other.md#quickstart", "missing.md", "#nowhere"], dead_relative_links(page))
 
     def test_examples_and_templates_name_qudt_terms_with_http(self) -> None:
         self.assertEqual("http://qudt.org/vocab/unit/INDIV", spawner_row()["unit_iri"])
