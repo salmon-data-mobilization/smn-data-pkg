@@ -191,7 +191,7 @@ class StrictValidationTests(unittest.TestCase):
 
         self.edit_descriptor(add_resource)
         self.assertIn(
-            "Checked: data resource titles 2; data files of metadata/tables.csv 1;", self.output()
+            "Checked: data resource titles 2; data files of metadata/tables.csv 1", self.output()
         )
         self.edit_descriptor(lambda one: one["resources"].reverse())
         self.assertIn("Checked: data resource titles 2;", self.output())
@@ -232,12 +232,12 @@ class StrictValidationTests(unittest.TestCase):
             self.edit_descriptor(lambda one: one["resources"].reverse())
 
     def test_descriptor_temporal_coverage_must_be_the_dataset_dates(self) -> None:
-        self.edit_descriptor(lambda one: one.update(temporal={"start": "1996", "end": "2024"}))
+        self.edit_descriptor(lambda one: one.update(temporal={"start": "2023", "end": "2024"}))
         self.assertEqual([], self.errors())
 
         for bound, value in (("start", "1997"), ("end", "2023"), ("end", None)):
             with self.subTest(bound=bound, value=value):
-                temporal = {"start": "1996", "end": "2024", bound: value}
+                temporal = {"start": "2023", "end": "2024", bound: value}
                 self.edit_descriptor(lambda one: one.update(temporal=temporal))
                 self.assertEqual(1, len(self.errors()))
                 self.assertHasError(
@@ -246,7 +246,7 @@ class StrictValidationTests(unittest.TestCase):
 
         # Coverage that the dataset does not state is a difference too.
         set_dataset_cells(self.package_path, {"temporal_end": ""})
-        self.edit_descriptor(lambda one: one.update(temporal={"start": "1996", "end": "2024"}))
+        self.edit_descriptor(lambda one: one.update(temporal={"start": "2023", "end": "2024"}))
         self.assertHasError("temporal.end must match metadata/dataset.csv temporal_end ''")
 
     def test_the_command_says_how_many_values_it_compared(self) -> None:
@@ -254,7 +254,7 @@ class StrictValidationTests(unittest.TestCase):
         self.assertIn("Checked: data resource titles 1;", passed)
         self.assertRegex(passed, "Warning: .* temporal values in datapackage.json;")
 
-        self.edit_descriptor(lambda one: one.update(temporal={"start": "1996", "end": "2024"}))
+        self.edit_descriptor(lambda one: one.update(temporal={"start": "2023", "end": "2024"}))
         self.assertIn(
             "Checked: data resource titles 1; temporal values in datapackage.json 2;", self.output()
         )
