@@ -1,4 +1,4 @@
-"""Check the minimal example's selected terms, including their published RDF."""
+"""Check the terms, review file and links of the examples, including the published RDF."""
 
 from __future__ import annotations
 
@@ -16,14 +16,27 @@ from rdflib.namespace import OWL, RDF, SKOS
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DICTIONARY = ROOT / "examples" / "minimal-example" / "metadata" / "column_dictionary.csv"
+MINIMAL = ROOT / "examples" / "minimal-example"
+MIXED_GRAIN = ROOT / "examples" / "mixed-grain-example"
+DICTIONARY = MINIMAL / "metadata" / "column_dictionary.csv"
 
 # The spawner count in this example is named NATURAL_SPAWNERS_TOTAL in the CSV.
 SPAWNER_COLUMN = "NATURAL_SPAWNERS_TOTAL"
 SPAWNER_ABUNDANCE = "https://w3id.org/gcdfo/salmon#SpawnerAbundance"
 NATURAL_ORIGIN = "https://w3id.org/smn/NaturalOrigin"
 ABUNDANCE = "https://w3id.org/smn/Abundance"
+ESCAPEMENT_ESTIMATE = "https://w3id.org/smn/EscapementEstimate"
+ESTIMATE_METHODS = {
+    "mark_recapture": "https://w3id.org/gcdfo/salmon#MarkRecaptureAnalysis",
+    "expanded_count": "https://w3id.org/gcdfo/salmon#ExpansionMathematicalOperations",
+}
+SOSA_PROCEDURE = URIRef("http://www.w3.org/ns/sosa/Procedure")
 FETCH_TIMEOUT_SECONDS = 5
+
+
+def read_rows(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as source:
+        return list(csv.DictReader(source))
 
 
 def spawner_row() -> dict[str, str]:
@@ -43,6 +56,38 @@ def require_rdf_type(graph: Graph, iri: str, expected_type: URIRef) -> None:
     """Require this subject's type; a document's HTTP 200 alone proves nothing."""
     if (URIRef(iri), RDF.type, expected_type) not in graph:
         raise AssertionError(f"{iri} has no rdf:type {expected_type} in its Turtle document")
+
+
+def require_procedure(graph: Graph, iri: str) -> None:
+    """Require a sosa:Procedure at zero or more skos:broader steps from this term."""
+    if not any(
+        (step, RDF.type, SOSA_PROCEDURE) in graph
+        for step in graph.transitive_objects(URIRef(iri), SKOS.broader)
+    ):
+        raise AssertionError(f"{iri} reaches no sosa:Procedure in its Turtle document")
+
+
+def unread_selections(path: Path) -> list[str]:
+    """Each row of a review file that the strict check of metasalmon and metasalmonpy does not read.
+
+    Neither can read a file that has no ``decision`` or ``iri`` column. Both skip a
+    row whose decision is not exactly ``accepted``, with no message.
+    """
+    return [
+        f"row {number}: decision {row.get('decision')!r}, iri {row.get('iri')!r}"
+        for number, row in enumerate(read_rows(path), start=1)
+        if row.get("decision") != "accepted" or not row.get("iri")
+    ]
+
+
+def dead_relative_links(page: Path) -> list[str]:
+    """Each relative Markdown link of ``page`` whose file does not exist."""
+    return [
+        link
+        for link in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8"))
+        if not re.match(r"[a-z][a-z0-9+.-]*:|#", link)
+        and not (page.parent / urldefrag(link).url).exists()
+    ]
 
 
 def https_qudt_terms(directory: Path) -> list[str]:
@@ -80,6 +125,44 @@ class ExampleIriResolutionTests(unittest.TestCase):
         self.assertEqual(NATURAL_ORIGIN, row["constraint_iri"])
         self.assertEqual(ABUNDANCE, row["property_iri"])
 
+    def test_minimal_table_names_its_observation_unit(self) -> None:
+        self.assertEqual(
+            [ESCAPEMENT_ESTIMATE],
+            [row["observation_unit_iri"] for row in read_rows(MINIMAL / "metadata" / "tables.csv")],
+        )
+
+    def test_mixed_grain_method_codes_use_shared_terms(self) -> None:
+        rows = read_rows(MIXED_GRAIN / "metadata" / "codes.csv")
+        self.assertEqual(ESTIMATE_METHODS, {row["code_value"]: row["term_iri"] for row in rows})
+        self.assertEqual({"skos_concept"}, {row["term_type"] for row in rows})
+
+    def test_review_file_has_only_rows_that_the_packages_read(self) -> None:
+        path = MIXED_GRAIN / "reproducibility" / "reviewed_semantic_selections.csv"
+        self.assertTrue(read_rows(path))
+        self.assertEqual([], unread_selections(path))
+
+    def test_a_review_row_that_the_packages_skip_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "reviewed_semantic_selections.csv"
+            path.write_text(
+                "decision,iri\naccepted,https://example.org/a\naccept,https://example.org/b\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                ["row 2: decision 'accept', iri 'https://example.org/b'"], unread_selections(path)
+            )
+            path.write_text(
+                "review_status,selected_iri\naccepted,https://example.org/a\n", encoding="utf-8"
+            )
+            self.assertEqual(["row 1: decision None, iri None"], unread_selections(path))
+
+    def test_example_pages_have_no_dead_relative_link(self) -> None:
+        pages = sorted((ROOT / "examples").rglob("*.md"))
+        self.assertTrue(pages)
+        for page in pages:
+            with self.subTest(page=page.relative_to(ROOT).as_posix()):
+                self.assertEqual([], dead_relative_links(page))
+
     def test_examples_and_templates_name_qudt_terms_with_http(self) -> None:
         self.assertEqual("http://qudt.org/vocab/unit/INDIV", spawner_row()["unit_iri"])
         for name in ("examples", "templates"):
@@ -116,6 +199,22 @@ class ExampleIriResolutionTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "#Concept has no rdf:type"):
             require_rdf_type(graph, "https://example.org/terms#Concept", OWL.Class)
 
+    def test_procedure_check_follows_broader_steps_offline(self) -> None:
+        graph = Graph().parse(
+            data="""
+                @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+                @prefix sosa: <http://www.w3.org/ns/sosa/> .
+                <https://example.org/terms#Method> a sosa:Procedure .
+                <https://example.org/terms#Narrow> skos:broader <https://example.org/terms#Method> .
+                <https://example.org/terms#Grade> skos:broader <https://example.org/terms#Grades> .
+            """,
+            format="turtle",
+        )
+        require_procedure(graph, "https://example.org/terms#Method")
+        require_procedure(graph, "https://example.org/terms#Narrow")
+        with self.assertRaisesRegex(AssertionError, "#Grade reaches no sosa:Procedure"):
+            require_procedure(graph, "https://example.org/terms#Grade")
+
     def test_published_documents_contain_each_term_with_its_type(self) -> None:
         # The positive control checks that this runner can retrieve and parse
         # the known-good smn:Abundance document. It measures network reach and
@@ -132,12 +231,18 @@ class ExampleIriResolutionTests(unittest.TestCase):
         require_rdf_type(abundance_graph, ABUNDANCE, OWL.Class)
 
         row = spawner_row()
-        for field, expected_type in (
-            ("term_iri", OWL.Class),
-            ("constraint_iri", SKOS.Concept),
-            ("property_iri", OWL.Class),
+        methods = [
+            (f"codes.csv {code['code_value']}", code["term_iri"], SKOS.Concept)
+            for code in read_rows(MIXED_GRAIN / "metadata" / "codes.csv")
+        ]
+        unit = read_rows(MINIMAL / "metadata" / "tables.csv")[0]["observation_unit_iri"]
+        for field, iri, expected_type in (
+            ("term_iri", row["term_iri"], OWL.Class),
+            ("constraint_iri", row["constraint_iri"], SKOS.Concept),
+            ("property_iri", row["property_iri"], OWL.Class),
+            ("observation_unit_iri", unit, OWL.Class),
+            *methods,
         ):
-            iri = row[field]
             with self.subTest(field=field, iri=iri):
                 if iri == ABUNDANCE:
                     graph = abundance_graph
@@ -162,3 +267,5 @@ class ExampleIriResolutionTests(unittest.TestCase):
                             ) from probe_error
                         self.fail(f"{field} {iri} cannot be reached while {ABUNDANCE} can: {error}")
                 require_rdf_type(graph, iri, expected_type)
+                if field.startswith("codes.csv"):
+                    require_procedure(graph, iri)
