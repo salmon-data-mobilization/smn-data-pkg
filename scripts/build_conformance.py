@@ -90,7 +90,9 @@ def apply_edit(files: dict[str, str], edit: dict) -> None:
         parent = descriptor
         for step in parents:
             parent = parent[step]
-        if parent[last] == edit["value"]:
+        # An edit may add a key to an object, so a key that is not there is a change.
+        is_new_key = isinstance(parent, dict) and last not in parent
+        if not is_new_key and parent[last] == edit["value"]:
             raise ConformanceError(f"this edit changes nothing: {edit}")
         parent[last] = edit["value"]
         files[DESCRIPTOR] = json_text(descriptor)

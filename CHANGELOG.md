@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `LICENSE`: the specification is licensed under CC BY 4.0. The repository had no license file, although the README linked to one.
 - `CITATION.cff`, which gives the title, author, abstract, keywords and license that GitHub's citation box and a Zenodo archive of a release read.
-- `conformance/`: packages that every SDP validator can run, one that meets every rule and at least one broken package for each rule in `schema/sdp.rules.yaml`, with the expected verdicts in `conformance/sdp-conformance.json`. CI runs `scripts/validate_package.py` on them. It does not refuse three of them yet, because it reads no vocabulary; `conformance/known-gaps.json` lists them (hub item S-01).
+- `conformance/`: packages that every SDP validator can run, one that meets every rule and at least one broken package for each rule in `schema/sdp.rules.yaml`, with the expected verdicts in `conformance/sdp-conformance.json`. CI runs `scripts/validate_package.py` on them. It does not refuse five of them yet: three need it to read a vocabulary, and in two a value in `datapackage.json` disagrees with `metadata/tables.csv` or `metadata/dataset.csv`. `conformance/known-gaps.json` lists them (hub item S-01).
 
 ### Changed
 - The README names the Salmon Domain Ontology as the shared layer that columns and codes link to, and its Related Projects links point at the current repositories; the old links returned 404.

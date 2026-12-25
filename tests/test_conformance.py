@@ -99,8 +99,9 @@ class ConformanceTests(unittest.TestCase):
                 build_conformance.build()
 
     def test_an_edit_that_changes_nothing_stops_the_build(self) -> None:
-        files = build_conformance.load_good()
+        files = build_conformance.package_files(self.conformance)
         for edit in (
+            {"set_descriptor": ["title"], "value": "SDP conformance package"},
             {
                 "set_cell": "metadata/tables.csv",
                 "where": {"table_id": "spawner_counts"},

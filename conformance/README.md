@@ -1,6 +1,6 @@
 # SDP conformance set
 
-Three validators check a Salmon Data Package: `scripts/validate_package.py` here, metasalmon in R and metasalmonpy in Python. This folder holds the packages that all three run, so that a rule means the same thing in each.
+Three validators check a Salmon Data Package: `scripts/validate_package.py` here, metasalmon in R and metasalmonpy in Python. This folder holds the packages that all three run, so that a difference between them on one of these packages is either fixed or written down.
 
 There is one package that meets every rule, and at least one broken package for each rule in `schema/sdp.rules.yaml`. Where a rule states more than one thing, there can be a broken package for each. A broken package is the good one with one small change, and it breaks that rule and no other. A few need a second edit, and `change` says why. All the data is invented.
 
@@ -41,13 +41,38 @@ To make a broken package, write the files of the good package and then apply `ch
 
 It must accept the good package, and refuse each broken package under the rule in `rule` and no other. Use the strict mode if there is one (`require_iris` in metasalmon and metasalmonpy), because the default mode only warns about some of these rules.
 
-The good package names two methods, so a validator that reads the vocabularies needs a network, or a copy of the terms, for every package here and not only where `needs_network` is `true`. The terms are `gcdfo:MarkRecaptureFieldProgram`, `gcdfo:VisualGroundCount`, `gcdfo:Type1` and `smn:EnumerationMethod`.
+The good package names two methods, so a validator that reads the vocabularies needs a network, or a copy of the terms, for every package here and not only where `needs_network` is `true`. A copy must hold every `smn` and `gcdfo` term that the packages name, and `gcdfo:EnumerationMethod`, which none of them names. The two methods are not typed `sosa:Procedure` themselves: they reach it through `skos:broader gcdfo:EnumerationMethod`.
 
 A validator that does not refuse a case yet lists it as a known gap, with what would retire the entry. The test must fail when a listed case starts to be refused.
 
+## Where the validators disagree today
+
+All three accept the good package. These broken packages of the set pass in at least one of them, and each is a known gap there. The lists that the tests read are `known-gaps.json` here, `conformance_known_gaps` in `tests/testthat/test-sdp-conformance.R` of metasalmon and `KNOWN_GAPS` in `tests/test_sdp_conformance.py` of metasalmonpy.
+
+| Case | `scripts/validate_package.py` | metasalmon and metasalmonpy, strict mode |
+|---|---|---|
+| `datapackage_consistent_with_csv_metadata__table_label` | accepts | refuse |
+| `datapackage_consistent_with_csv_metadata__temporal_start` | accepts | refuse |
+| `datapackage_consistent_with_csv_metadata__unit_label` | refuses | accept |
+| `datapackage_consistent_with_csv_metadata__unknown_field_key` | refuses | accept |
+| `methods_are_sosa_procedures` | accepts | refuse |
+| `statistical_modifier_is_variable_identity` | accepts | refuse |
+| `row_varying_procedures_use_codes__estimate_type` | accepts | refuse |
+
 ## What is not in the set
 
-- **A term that its vocabulary does not declare.** metasalmon refuses an invented term by a list that it ships (hub item B-461), and metasalmonpy gets the same list with B-462. Add the case when B-462 has merged.
+More differences under a rule that is declared:
+
+- **Other values in `datapackage.json`.** `scripts/validate_package.py` also accepts, and metasalmon and metasalmonpy also refuse, a data resource with another `name` or `description` than `metadata/tables.csv`, a second resource for the same file, a resource for a data file that `metadata/tables.csv` does not declare, and a contact without the `contact_org` of `metadata/dataset.csv`. The other way round, metasalmon and metasalmonpy accept another `column_role`, and an extra key in `constraints`. The four cases above stand for these.
+- **A `component_order` of `4.0`.** `scripts/validate_package.py` and metasalmon refuse it, metasalmon without a rule id. metasalmonpy accepts it.
+- **A `sosa:usedProcedure` component that is not an attribute.** All three refuse it under `observation_components_reference_columns`. `row_varying_procedures_use_codes` states it too, so no package can break only one of the two rules.
+
+Differences that no rule settles, and one that no validator reports:
+
 - **Data columns in another order than `metadata/column_dictionary.csv`.** `scripts/validate_package.py` refuses that, and metasalmon and metasalmonpy accept it. The rule says that the rows must match the headers, and does not say whether the order counts. Add the case when the specification does.
 - **A package with no `datapackage.json`.** The specification requires the file for a published package, but no rule id says so. `scripts/validate_package.py` refuses the package. metasalmon and metasalmonpy accept it, also in strict mode.
 - **A `specVersion` in `datapackage.json` that differs from `spec_version` in `metadata/dataset.csv`.** None of the three validators refuses it.
+
+One case still to add:
+
+- **A term that its vocabulary does not declare.** metasalmon refuses an invented term by a list that it ships (hub item B-461), and metasalmonpy gets the same list with B-462. Add the case when B-462 has merged.

@@ -22,7 +22,9 @@
 
 - id: code_value_required_without_vocabulary_iri
   needs_network: false
-  change: Add a row to metadata/codes.csv with no code_value and no vocabulary_iri.
+  change: >-
+    Add a row to metadata/codes.csv with no code_value and no vocabulary_iri. The
+    row has a term_iri, because row_varying_procedures_use_codes asks for one.
   edits:
   - add_row: metadata/codes.csv
     row:
@@ -30,6 +32,8 @@
       table_id: spawner_counts
       column_name: survey_method
       code_label: No value
+      term_iri: https://w3id.org/gcdfo/salmon#VisualGroundCount
+      term_type: owl_named_individual
 
 - id: measurement_columns_require_iadopt_fields
   needs_network: false
@@ -95,6 +99,34 @@
   - set_descriptor: [resources, -1, schema, fields, 2, type]
     value: string
 
+- id: datapackage_consistent_with_csv_metadata__table_label
+  needs_network: false
+  change: Change the title of the data resource in datapackage.json and not table_label in metadata/tables.csv.
+  edits:
+  - set_descriptor: [resources, -1, title]
+    value: A label that tables.csv does not have
+
+- id: datapackage_consistent_with_csv_metadata__temporal_start
+  needs_network: false
+  change: Change temporal.start in datapackage.json and not temporal_start in metadata/dataset.csv.
+  edits:
+  - set_descriptor: [temporal, start]
+    value: "2001"
+
+- id: datapackage_consistent_with_csv_metadata__unit_label
+  needs_network: false
+  change: Give spawners another unit_label in datapackage.json than in metadata/column_dictionary.csv.
+  edits:
+  - set_descriptor: [resources, -1, schema, fields, -1, unit_label]
+    value: count
+
+- id: datapackage_consistent_with_csv_metadata__unknown_field_key
+  needs_network: false
+  change: Give the field entry of spawners in datapackage.json a key that is not a column of metadata/column_dictionary.csv.
+  edits:
+  - set_descriptor: [resources, -1, schema, fields, -1, not_a_dictionary_column]
+    value: x
+
 - id: observation_structure_files_are_paired
   needs_network: false
   change: Delete metadata/structure/observation_components.csv and keep observation_structures.csv.
@@ -134,12 +166,12 @@
 
 - id: observation_components_reference_columns
   needs_network: false
-  change: Make the sosa:usedProcedure component a dimension. The rule allows only an attribute.
+  change: Make spawners an attribute column, so the measure component references no measurement column.
   edits:
-  - set_cell: metadata/structure/observation_components.csv
-    where: {column_name: survey_method}
-    column: component_role
-    value: dimension
+  - set_cell: metadata/column_dictionary.csv
+    where: {column_name: spawners}
+    column: column_role
+    value: attribute
 
 - id: observation_components_reference_columns__unknown_column
   needs_network: false
