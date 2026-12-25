@@ -10,7 +10,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `LICENSE`: the specification is licensed under CC BY 4.0. The repository had no license file, although the README linked to one.
 - `CITATION.cff`, which gives the title, author, abstract, keywords and license that GitHub's citation box and a Zenodo archive of a release read.
-
 - A test keeps each earlier version of the published profile unchanged. The documents call v0.2 frozen, but nothing checked it.
 
 ### Changed
