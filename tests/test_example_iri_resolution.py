@@ -1,8 +1,10 @@
-"""Check the minimal example's selected terms, including their published RDF."""
+"""Check the terms, review file and links of the examples, including the published RDF."""
 
 from __future__ import annotations
 
 import csv
+import re
+import tempfile
 import unittest
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -14,14 +16,26 @@ from rdflib.namespace import OWL, RDF, SKOS
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DICTIONARY = ROOT / "examples" / "minimal-example" / "metadata" / "column_dictionary.csv"
+MINIMAL = ROOT / "examples" / "minimal-example"
+MIXED_GRAIN = ROOT / "examples" / "mixed-grain-example"
+DICTIONARY = MINIMAL / "metadata" / "column_dictionary.csv"
 
 # The spawner count in this example is named NATURAL_SPAWNERS_TOTAL in the CSV.
 SPAWNER_COLUMN = "NATURAL_SPAWNERS_TOTAL"
 SPAWNER_ABUNDANCE = "https://w3id.org/gcdfo/salmon#SpawnerAbundance"
-NATURAL_ORIGIN = "https://w3id.org/smn/NaturalOrigin"
 ABUNDANCE = "https://w3id.org/smn/Abundance"
-FETCH_TIMEOUT_SECONDS = 5
+ESCAPEMENT_ESTIMATE = "https://w3id.org/smn/EscapementEstimate"
+ESTIMATE_METHODS = {
+    "mark_recapture": "https://w3id.org/gcdfo/salmon#MarkRecaptureAnalysis",
+    "expanded_count": "https://w3id.org/gcdfo/salmon#ExpansionMathematicalOperations",
+}
+SOSA_PROCEDURE = URIRef("http://www.w3.org/ns/sosa/Procedure")
+FETCH_TIMEOUT_SECONDS = 10
+
+
+def read_rows(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as source:
+        return list(csv.DictReader(source))
 
 
 def spawner_row() -> dict[str, str]:
@@ -43,12 +57,83 @@ def require_rdf_type(graph: Graph, iri: str, expected_type: URIRef) -> None:
         raise AssertionError(f"{iri} has no rdf:type {expected_type} in its Turtle document")
 
 
+def require_procedure(graph: Graph, iri: str) -> None:
+    """Require a sosa:Procedure at zero or more skos:broader steps from this term."""
+    if not any(
+        (step, RDF.type, SOSA_PROCEDURE) in graph
+        for step in graph.transitive_objects(URIRef(iri), SKOS.broader)
+    ):
+        raise AssertionError(f"{iri} reaches no sosa:Procedure in its Turtle document")
+
+
+def unread_selections(path: Path) -> list[str]:
+    """Each row of a review file that the strict check of metasalmon and metasalmonpy does not read.
+
+    Neither can read a file that has no ``decision`` or ``iri`` column. Both skip a
+    row whose decision is not exactly ``accepted``, with no message.
+    """
+    return [
+        f"row {number}: decision {row.get('decision')!r}, iri {row.get('iri')!r}"
+        for number, row in enumerate(read_rows(path), start=1)
+        if row.get("decision") != "accepted" or not row.get("iri")
+    ]
+
+
+def heading_anchors(page: Path) -> set[str]:
+    """The anchors that GitHub gives the headings of a Markdown page."""
+    anchors: set[str] = set()
+    for heading in re.findall(r"^#{1,6}[ \t]+(.+?)[ \t#]*$", page.read_text(encoding="utf-8"), re.M):
+        anchor = re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
+        repeat = sum(1 for known in anchors if re.fullmatch(re.escape(anchor) + r"(-\d+)?", known))
+        anchors.add(f"{anchor}-{repeat}" if repeat else anchor)
+    return anchors
+
+
+def dead_relative_links(page: Path) -> list[str]:
+    """Each relative Markdown link of ``page`` whose file, or heading in a Markdown file, does not exist."""
+    dead = []
+    for link in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8")):
+        if re.match(r"[a-z][a-z0-9+.-]*:", link):
+            continue
+        path, anchor = urldefrag(link)
+        target = page.parent / path if path else page
+        if not target.exists():
+            dead.append(link)
+        elif anchor and target.suffix == ".md" and anchor.lower() not in heading_anchors(target):
+            dead.append(link)
+    return dead
+
+
+def https_qudt_terms(directory: Path) -> list[str]:
+    """Each QUDT term that a CSV or JSON file below ``directory`` names with https.
+
+    QUDT names its terms with http, such as http://qudt.org/vocab/unit/INDIV. The
+    https address opens the same page and is a different IRI, so a join on it finds
+    nothing. A versioned address, such as https://qudt.org/3.1.1/vocab/unit/, is a
+    document and not a term.
+    """
+    return [
+        f"{path.relative_to(directory).as_posix()}: {iri}"
+        for path in sorted(directory.rglob("*"))
+        if path.suffix in {".csv", ".json"}
+        for iri in re.findall(
+            r"https://(?:www\.)?qudt\.org/vocab/[^\s\",;]*", path.read_text(encoding="utf-8")
+        )
+    ]
+
+
 def fetch_turtle(iri: str) -> Graph:
-    """Dereference a term's document with Turtle negotiation and a short timeout."""
+    """Dereference a term's document with Turtle negotiation, and try once more after a slow reply."""
     document_iri, _ = urldefrag(iri)
     request = Request(document_iri, headers={"Accept": "text/turtle"})
-    with urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
-        document = response.read()
+    try:
+        with urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
+            document = response.read()
+    except HTTPError:
+        raise
+    except (URLError, TimeoutError, OSError):
+        with urlopen(request, timeout=2 * FETCH_TIMEOUT_SECONDS) as response:
+            document = response.read()
     return Graph().parse(data=document, format="turtle", publicID=document_iri)
 
 
@@ -57,8 +142,79 @@ class ExampleIriResolutionTests(unittest.TestCase):
         row = spawner_row()
         self.assertEqual(SPAWNER_ABUNDANCE, row["term_iri"])
         self.assertEqual("owl_class", row["term_type"])
-        self.assertEqual(NATURAL_ORIGIN, row["constraint_iri"])
+        # "Natural" in NuSEDS says where the fish spawn, not their origin.
+        self.assertEqual("", row["constraint_iri"])
         self.assertEqual(ABUNDANCE, row["property_iri"])
+
+    def test_minimal_table_names_its_observation_unit(self) -> None:
+        self.assertEqual(
+            [ESCAPEMENT_ESTIMATE],
+            [row["observation_unit_iri"] for row in read_rows(MINIMAL / "metadata" / "tables.csv")],
+        )
+
+    def test_mixed_grain_method_codes_use_shared_terms(self) -> None:
+        rows = read_rows(MIXED_GRAIN / "metadata" / "codes.csv")
+        self.assertEqual(ESTIMATE_METHODS, {row["code_value"]: row["term_iri"] for row in rows})
+        self.assertEqual({"skos_concept"}, {row["term_type"] for row in rows})
+
+    def test_review_file_has_only_rows_that_the_packages_read(self) -> None:
+        path = MIXED_GRAIN / "reproducibility" / "reviewed_semantic_selections.csv"
+        self.assertTrue(read_rows(path))
+        self.assertEqual([], unread_selections(path))
+
+    def test_a_review_row_that_the_packages_skip_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "reviewed_semantic_selections.csv"
+            path.write_text(
+                "decision,iri\naccepted,https://example.org/a\naccept,https://example.org/b\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                ["row 2: decision 'accept', iri 'https://example.org/b'"], unread_selections(path)
+            )
+            path.write_text(
+                "review_status,selected_iri\naccepted,https://example.org/a\n", encoding="utf-8"
+            )
+            self.assertEqual(["row 1: decision None, iri None"], unread_selections(path))
+
+    def test_example_pages_have_no_dead_relative_link(self) -> None:
+        pages = sorted((ROOT / "examples").rglob("*.md"))
+        self.assertTrue(pages)
+        for page in pages:
+            with self.subTest(page=page.relative_to(ROOT).as_posix()):
+                self.assertEqual([], dead_relative_links(page))
+
+    def test_a_dead_file_or_heading_link_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "other.md").write_text("# Quick Start\n\n## Notes\n\n## Notes\n", encoding="utf-8")
+            page = Path(folder) / "page.md"
+            page.write_text(
+                "## Here & there\n"
+                "[a](other.md) [b](other.md#quick-start) [c](other.md#notes-1) [d](#here--there) "
+                "[e](https://example.org/x#y) [f](other.md#quickstart) [g](missing.md) [h](#nowhere)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(["other.md#quickstart", "missing.md", "#nowhere"], dead_relative_links(page))
+
+    def test_examples_and_templates_name_qudt_terms_with_http(self) -> None:
+        self.assertEqual("http://qudt.org/vocab/unit/INDIV", spawner_row()["unit_iri"])
+        for name in ("examples", "templates"):
+            with self.subTest(directory=name):
+                self.assertTrue(list((ROOT / name).rglob("*.csv")))
+                self.assertEqual([], https_qudt_terms(ROOT / name))
+
+    def test_the_https_form_of_a_qudt_term_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "column_dictionary.csv").write_text(
+                "unit_iri,source\n"
+                "https://qudt.org/vocab/unit/INDIV,https://qudt.org/3.1.1/vocab/unit/\n"
+                "http://qudt.org/vocab/unit/INDIV,\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                ["column_dictionary.csv: https://qudt.org/vocab/unit/INDIV"],
+                https_qudt_terms(Path(folder)),
+            )
 
     def test_type_check_rejects_missing_fragment_and_wrong_type_offline(self) -> None:
         graph = Graph().parse(
@@ -76,6 +232,22 @@ class ExampleIriResolutionTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "#Concept has no rdf:type"):
             require_rdf_type(graph, "https://example.org/terms#Concept", OWL.Class)
 
+    def test_procedure_check_follows_broader_steps_offline(self) -> None:
+        graph = Graph().parse(
+            data="""
+                @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+                @prefix sosa: <http://www.w3.org/ns/sosa/> .
+                <https://example.org/terms#Method> a sosa:Procedure .
+                <https://example.org/terms#Narrow> skos:broader <https://example.org/terms#Method> .
+                <https://example.org/terms#Grade> skos:broader <https://example.org/terms#Grades> .
+            """,
+            format="turtle",
+        )
+        require_procedure(graph, "https://example.org/terms#Method")
+        require_procedure(graph, "https://example.org/terms#Narrow")
+        with self.assertRaisesRegex(AssertionError, "#Grade reaches no sosa:Procedure"):
+            require_procedure(graph, "https://example.org/terms#Grade")
+
     def test_published_documents_contain_each_term_with_its_type(self) -> None:
         # The positive control checks that this runner can retrieve and parse
         # the known-good smn:Abundance document. It measures network reach and
@@ -92,12 +264,17 @@ class ExampleIriResolutionTests(unittest.TestCase):
         require_rdf_type(abundance_graph, ABUNDANCE, OWL.Class)
 
         row = spawner_row()
-        for field, expected_type in (
-            ("term_iri", OWL.Class),
-            ("constraint_iri", SKOS.Concept),
-            ("property_iri", OWL.Class),
+        methods = [
+            (f"codes.csv {code['code_value']}", code["term_iri"], SKOS.Concept)
+            for code in read_rows(MIXED_GRAIN / "metadata" / "codes.csv")
+        ]
+        unit = read_rows(MINIMAL / "metadata" / "tables.csv")[0]["observation_unit_iri"]
+        for field, iri, expected_type in (
+            ("term_iri", row["term_iri"], OWL.Class),
+            ("property_iri", row["property_iri"], OWL.Class),
+            ("observation_unit_iri", unit, OWL.Class),
+            *methods,
         ):
-            iri = row[field]
             with self.subTest(field=field, iri=iri):
                 if iri == ABUNDANCE:
                     graph = abundance_graph
@@ -122,3 +299,5 @@ class ExampleIriResolutionTests(unittest.TestCase):
                             ) from probe_error
                         self.fail(f"{field} {iri} cannot be reached while {ABUNDANCE} can: {error}")
                 require_rdf_type(graph, iri, expected_type)
+                if field.startswith("codes.csv"):
+                    require_procedure(graph, iri)

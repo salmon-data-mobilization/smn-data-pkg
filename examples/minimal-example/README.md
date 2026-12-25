@@ -33,4 +33,4 @@ This example can be used to:
 - Test SDP validation tools
 - Serve as a template for creating new SDP packages
 
-See the [quickstart](../../docs/quickstart.md) for a walkthrough and the [specification](../../SPECIFICATION.md) for rules on each metadata file.
+See the [quick start](../../README.md#quick-start) for a walkthrough and the [specification](../../SPECIFICATION.md) for rules on each metadata file.

@@ -271,7 +271,10 @@ class StrictValidationTests(unittest.TestCase):
         set_dictionary_cells(
             self.package_path,
             "NATURAL_SPAWNERS_TOTAL",
-            {"statistical_modifier_iri": PLACEHOLDER_STATISTICAL_MODIFIER_IRI},
+            {
+                "constraint_iri": "https://w3id.org/smn/SpawnerStageContext",
+                "statistical_modifier_iri": PLACEHOLDER_STATISTICAL_MODIFIER_IRI,
+            },
         )
         carried = carry_annotation_keys(
             self.package_path, "NATURAL_SPAWNERS_TOTAL", MIRROR_ANNOTATION_KEYS
@@ -692,7 +695,7 @@ class DescriptorAllowlistTests(unittest.TestCase):
             "column_role": "measurement",
             "value_type": "number",
             "required": "TRUE",
-            "unit_iri": "https://qudt.org/vocab/unit/INDIV",
+            "unit_iri": "http://qudt.org/vocab/unit/INDIV",
             "statistical_modifier_iri": "",
         }
         field = descriptor_field_from_column(column, self.schema)
@@ -704,7 +707,7 @@ class DescriptorAllowlistTests(unittest.TestCase):
                 "type": "number",
                 "constraints": {"required": True},
                 "column_role": "measurement",
-                "unit_iri": "https://qudt.org/vocab/unit/INDIV",
+                "unit_iri": "http://qudt.org/vocab/unit/INDIV",
             },
             field,
         )
