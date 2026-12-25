@@ -14,6 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The README names the Salmon Domain Ontology as the shared layer that columns and codes link to, and its Related Projects links point at the current repositories; the old links returned 404.
 
+### Fixed
+- The examples name the QUDT unit with QUDT's own IRI, `http://qudt.org/vocab/unit/INDIV`. They used the `https` form, which opens the same page but is a different IRI, so a join on it finds nothing. No rule changes: a package that uses the `https` form is still valid. A test keeps the examples and templates on the `http` form.
+- The minimal example names its observation unit, `smn:EscapementEstimate`, and passes the strict check of metasalmon and metasalmonpy. Its README links to the quick start in the main README; the old link was dead.
+- The mixed-grain example uses `gcdfo:MarkRecaptureAnalysis` and `gcdfo:ExpansionMathematicalOperations` for its two method codes, with `term_type` `skos_concept`. The old codes were placeholders, which broke the rule that the example teaches.
+- The review file of the mixed-grain example uses the columns `iri` and `decision` and the value `accepted`, which metasalmon and metasalmonpy read. They could not read the old columns.
+- The minimal example no longer gives `NATURAL_SPAWNERS_TOTAL` the constraint `smn:NaturalOrigin`, and describes the count as NuSEDS does. "Natural" there says where the fish spawn, not their origin (hub item B-532).
+- The minimal example says which year `ANALYSIS_YR` gives. Its text was "Brood/run year of escapement estimate" with no term; it is now "Analysis year", "The year the estimate is for", with the term `smn:returnYear`, as in metasalmon's Fraser coho package. A test keeps the year column of the example on that term.
+- The table of the minimal example no longer names a method. It named an aerial survey count, but its two rows say "Bank Walk" and "Dead Pitch", and a table-level method must apply to every row. The README says where the method is. The dataset description says that the sample has two invented rows in the format of a NuSEDS export; it said thirty records from one. The start year is 2023, the year of the first row.
+- The README of the mixed-grain example says why `observation_unit_iri` is blank and that the strict check refuses a blank. Tests check the new values, the review file and the links of the examples.
+
 ## [sdp-0.3.3] - 2026-11-24
 
 ### Changed
