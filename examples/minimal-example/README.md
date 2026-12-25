@@ -24,7 +24,7 @@ compound-variable pointer and `unit_iri` identifies the unit. A spawner count is
 about a group of fish, so `entity_iri` is `smn:SalmonGroup`. Which group it is, here
 a population of a Conservation Unit, is in the columns `POP_ID` and `FULL_CU_IN`.
 
-`tables.csv` has no `method_iri`, because that field is for one method that applies to the whole table, and the two rows here come from different field methods: `Bank Walk` and `Dead Pitch`. The method is in the data, in the column `ENUMERATION_METHODS`. That column is not bound to `sosa:usedProcedure`, because one value can name several methods at once, such as `Stream Walk, Other`, and each code of a bound column needs its own term. A method never goes in the column dictionary, because it says how an observation was made and not what was observed. See [Methods](../../SPECIFICATION.md#methods-and-procedures).
+`tables.csv` has no `method_iri`, because that field is for one method that applies to the whole table, and the two rows here come from different field methods: `Bank Walk` and `Dead Pitch`. The field method is in the data, in the column `ENUMERATION_METHODS`, and the method that made the estimate, which also differs between the rows, is in `ESTIMATE_METHOD`. The first column is not bound to `sosa:usedProcedure`, because one value can name several methods at once, such as `Stream Walk, Other`, and each code of a bound column needs its own term. The second is not bound either, because some of its codes, such as `Not Applicable`, name no method. A method never goes in the column dictionary, because it says how an observation was made and not what was observed. See [Methods](../../SPECIFICATION.md#methods-and-procedures).
 
 ## Usage
 
