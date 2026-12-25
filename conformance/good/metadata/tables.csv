@@ -1,0 +1,2 @@
+dataset_id,table_id,file_name,table_label,description,observation_unit,observation_unit_iri,primary_key,protocol_iri,protocol_citation,method_iri
+sdp-conformance,spawner_counts,data/spawner_counts.csv,Spawner counts,Invented spawner counts by stock and year,Stock and survey year,https://w3id.org/smn/Stock,survey_id,,,

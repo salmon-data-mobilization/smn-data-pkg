@@ -34,3 +34,11 @@ jobs:
       - name: Check generated artifacts are in sync
         run: |
           python scripts/generate_artifacts.py --check
+
+      - name: Check the conformance set is in sync
+        run: |
+          python scripts/build_conformance.py --check
+
+      - name: Run the validator on the conformance set
+        run: |
+          python scripts/run_conformance.py
