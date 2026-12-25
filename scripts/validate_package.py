@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
-from typing import Iterable, Iterator
+from typing import Callable, Iterable, Iterator
 from urllib.parse import urlparse
 
 import jsonschema
@@ -25,6 +26,27 @@ import generate_artifacts
 TABLE_ORDER = generate_artifacts.TABLE_ORDER
 PROFILE_URL = generate_artifacts.PROFILE_URL
 SOSA_USED_PROCEDURE = "http://www.w3.org/ns/sosa/usedProcedure"
+
+# The terms of smn and gcdfo, each with its kind: a method, a statistical
+# modifier, a Hyatt estimate type or another term. The file names the commits of
+# the ontologies that scripts/build_vocabulary_terms.py made it from, so a
+# verdict needs no network and does not change on the day an ontology does.
+VOCABULARY_TERMS_PATH = (
+    Path(__file__).resolve().parents[1] / "vocabulary" / "method-and-modifier-terms.json"
+)
+
+# The IRIs that each vocabulary decides. metasalmon and metasalmonpy use the same
+# two patterns, so the three agree on which IRIs are from another vocabulary.
+VOCABULARY_IRIS = {
+    "smn": re.compile(r"https?://w3id\.org/smn(#|/|$)"),
+    "gcdfo": re.compile(r"https?://w3id\.org/gcdfo/salmon(#|$)"),
+}
+
+# What a field asks for, by the kind of term that it takes.
+WANTED_TYPES = {
+    "method": "sosa:Procedure",
+    "statistical_modifier": "iop:StatisticalModifier",
+}
 
 # The license is recommended, not required, and any stated license is
 # accepted (Brett, 2026-09-26: most datasets assign none). These two keep the
@@ -124,7 +146,14 @@ class Validator:
         self.looked_at = {
             "data resource titles": 0,
             "temporal values in datapackage.json": 0,
+            "methods and protocols of smn or gcdfo": 0,
+            "statistical modifiers of smn or gcdfo": 0,
+            "method codes of smn or gcdfo": 0,
         }
+        # IRIs from another vocabulary, which no rule here could check. They do
+        # not make the package invalid, and main() prints them.
+        self.unresolved: list[str] = []
+        self.vocabulary = load_vocabulary_terms()
 
         self._rule: str | None = None
 
@@ -150,6 +179,7 @@ class Validator:
         data = self.load_package()
         self.validate_metadata(data.metadata)
         self.validate_identity_and_joins(data)
+        self.validate_vocabulary_terms(data.metadata)
         self.validate_descriptor(data)
         return self.errors
 
@@ -742,6 +772,81 @@ class Validator:
                         rule="row_varying_procedures_use_codes",
                     )
 
+    def validate_vocabulary_terms(self, metadata: dict[str, list[dict[str, str]]]) -> None:
+        with self.checking("methods_are_sosa_procedures"):
+            for table_name, field in (
+                ("tables", "method_iri"),
+                ("tables", "protocol_iri"),
+                ("dataset", "protocol_iri"),
+            ):
+                self.validate_term_kind(
+                    metadata, table_name, field, "method",
+                    "methods and protocols of smn or gcdfo",
+                )
+        with self.checking("statistical_modifier_is_variable_identity"):
+            self.validate_term_kind(
+                metadata, "column_dictionary", "statistical_modifier_iri", "statistical_modifier",
+                "statistical modifiers of smn or gcdfo",
+            )
+
+        def column_key(row: dict[str, str]) -> tuple[str, str, str]:
+            return (row.get("dataset_id", ""), row.get("table_id", ""), row.get("column_name", ""))
+
+        method_columns = {
+            column_key(component)
+            for component in metadata["observation_components"]
+            if component.get("component_relation_iri") == SOSA_USED_PROCEDURE
+        }
+        with self.checking("row_varying_procedures_use_codes"):
+            self.validate_term_kind(
+                metadata, "codes", "term_iri", "method",
+                "method codes of smn or gcdfo",
+                applies=lambda code: column_key(code) in method_columns,
+            )
+
+    def validate_term_kind(
+        self,
+        metadata: dict[str, list[dict[str, str]]],
+        table_name: str,
+        field: str,
+        wanted: str,
+        looked_at: str,
+        applies: Callable[[dict[str, str]], bool] = lambda row: True,
+    ) -> None:
+        """Report each IRI of a field that is absent, unreachable or unresolved.
+
+        The three outcomes are the ones that schema/sdp.rules.yaml defines. A
+        blank cell and a value that is not an absolute IRI are left out here,
+        because other checks report them.
+        """
+        for row_index, row in enumerate(metadata[table_name], start=2):
+            iri = normalize_cell(row.get(field))
+            if is_blank(iri) or not is_absolute_iri(iri) or not applies(row):
+                continue
+            place = f"{self.schemas[table_name]['sdp:path']} row {row_index} field {field}: {iri}"
+            home = next((name for name, own in VOCABULARY_IRIS.items() if own.match(iri)), None)
+            if home is None:
+                self.unresolved.append(
+                    f"{place} is unresolved: it is not in a vocabulary that this script knows "
+                    f"({', '.join(VOCABULARY_IRIS)}), so {self._rule} was not checked for it."
+                )
+                continue
+            self.looked_at[looked_at] += 1
+            kind = self.vocabulary.kinds.get(iri)
+            source = f"{home} at commit {self.vocabulary.commits[home][:7]}"
+            if kind is None:
+                self.error(f"{place} is absent: {source} does not declare it.")
+            elif kind == "estimate_type":
+                self.error(
+                    f"{place} is unreachable: it is a Hyatt estimate type, which grades an "
+                    "estimate and is neither a method nor a statistical modifier."
+                )
+            elif kind != wanted:
+                self.error(
+                    f"{place} is unreachable: {source} declares it, and no skos:broader path "
+                    f"from it ends at a resource typed {WANTED_TYPES[wanted]}."
+                )
+
     def validate_safe_table_path(self, file_name: str, location: str) -> Path | None:
         if is_blank(file_name):
             self.error(f"{location} file_name is required.")
@@ -1127,6 +1232,37 @@ class Validator:
                     )
 
 
+@dataclass(frozen=True)
+class VocabularyTerms:
+    kinds: dict[str, str]
+    commits: dict[str, str]
+
+
+def vocabulary_terms_sha256(lines: list[str]) -> str:
+    return hashlib.sha256("".join(f"{line}\n" for line in lines).encode("utf-8")).hexdigest()
+
+
+def load_vocabulary_terms(path: Path = VOCABULARY_TERMS_PATH) -> VocabularyTerms:
+    """The terms file, refused when its terms are not the ones it was built with.
+
+    A line that somebody added by hand would pass an invented method, and a line
+    that was lost would refuse a real one, and neither verdict would say why.
+    """
+    content = json.loads(path.read_text(encoding="utf-8"))
+    lines = content["terms"]
+    found = vocabulary_terms_sha256(lines)
+    if not lines or found != content["terms_sha256"]:
+        raise ValueError(
+            f"{path.name} has {len(lines)} terms with the SHA-256 {found}, and must have at least "
+            f"one term and the SHA-256 {content['terms_sha256']}. "
+            "Run python scripts/build_vocabulary_terms.py."
+        )
+    return VocabularyTerms(
+        kinds=dict(line.rsplit(",", 1) for line in lines),
+        commits={name: source["commit"] for name, source in content["sources"].items()},
+    )
+
+
 def normalize_cell(value: object) -> str:
     if value is None:
         return ""
@@ -1350,12 +1486,17 @@ def main(argv: Iterable[str] | None = None) -> int:
         print(f"Strict SDP validation failed for {args.package_path}:", file=sys.stderr)
         for error in errors:
             print(f"- {error}", file=sys.stderr)
-        return 1
-
-    print(f"Strict SDP validation passed: {args.package_path}")
-    for name, count in validator.looked_at.items():
-        print(f"Checked {name}: {count}" if count else f"Warning: found no {name} to check")
-    return 0
+    else:
+        print(f"Strict SDP validation passed: {args.package_path}")
+        found = [f"{name} {count}" for name, count in validator.looked_at.items() if count]
+        missing = [name for name, count in validator.looked_at.items() if not count]
+        if found:
+            print(f"Checked: {'; '.join(found)}")
+        if missing:
+            print(f"Warning: the package has none of these, so nothing checked them: {'; '.join(missing)}")
+    for message in validator.unresolved:
+        print(f"Not checked: {message}")
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

@@ -191,11 +191,13 @@ class StrictValidationTests(unittest.TestCase):
 
     def test_the_command_says_how_many_values_it_compared(self) -> None:
         passed = self.output()
-        self.assertIn("Checked data resource titles: 1", passed)
-        self.assertIn("Warning: found no temporal values in datapackage.json to check", passed)
+        self.assertIn("Checked: data resource titles 1;", passed)
+        self.assertRegex(passed, "Warning: .* temporal values in datapackage.json;")
 
         self.edit_descriptor(lambda one: one.update(temporal={"start": "1996", "end": "2024"}))
-        self.assertIn("Checked temporal values in datapackage.json: 2", self.output())
+        self.assertIn(
+            "Checked: data resource titles 1; temporal values in datapackage.json 2;", self.output()
+        )
 
     # The license is recommended, not required (Brett, 2026-09-26: most
     # datasets assign none). Until then the validator accepted two licenses,

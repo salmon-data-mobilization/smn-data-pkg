@@ -35,6 +35,11 @@ jobs:
         run: |
           python scripts/generate_artifacts.py --check
 
+      # Reads the two ontologies from GitHub at the commits that the script names.
+      - name: Check the vocabulary file is what its sources give
+        run: |
+          python scripts/build_vocabulary_terms.py --check
+
       - name: Check the conformance set is in sync
         run: |
           python scripts/build_conformance.py --check

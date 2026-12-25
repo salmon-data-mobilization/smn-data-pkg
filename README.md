@@ -120,6 +120,7 @@ sdp-spec/
 ├── examples/               # Example packages
 │   ├── minimal-example/
 │   └── mixed-grain-example/
+├── vocabulary/             # Which smn and gcdfo terms are methods or statistical modifiers, for the validator
 ├── conformance/            # One good package and a broken one per rule, for every validator
 ├── CHANGELOG.md            # Version history
 └── .github/
