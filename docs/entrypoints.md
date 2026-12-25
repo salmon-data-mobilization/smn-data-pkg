@@ -30,6 +30,7 @@ Purpose: keep one short, reliable map of what starts the system, what is wired i
 - SOSA procedure references (sdp-0.3.0 removed the `metadata/methods.csv` registry) → `SPECIFICATION.md` + `schema/frictionless/metadata/tables.schema.json` (`method_iri`) + `schema/frictionless/metadata/codes.schema.json` (`term_iri` for row-varying procedures) + `docs/i-adopt-integration-guide.md`
 - Why a method term qualifies by *reaching* `sosa:Procedure` rather than by being typed one, and what retires the `unresolved` outcome → `docs/adr/0002-sosa-procedure-reachability.md` (the rules themselves stay in `schema/sdp.rules.yaml`)
 - Which `smn` and `gcdfo` terms are methods or statistical modifiers, as `scripts/validate_package.py` reads it → `vocabulary/method-and-modifier-terms.json`, made by `scripts/build_vocabulary_terms.py` from the commits that it names
+- Which `smn` and `gcdfo` terms exist, and which are retired → `vocabulary/shared-vocabulary-terms.csv` and `.json`, which are metasalmon's files byte for byte, read by `scripts/shared_vocabulary_terms.py`
 - Pending I-ADOPT relation-format decision (non-normative; B-154, dependent on B-114) → `docs/i-adopt-relation-options.md`
 - Mixed-grain measure/dimension bindings → `schema/frictionless/metadata/observation_*.schema.json` + `schema/sdp.rules.yaml` + `docs/observation-structure-guide.md`
 - Reproducibility sidecar layout → `SPECIFICATION.md` + `examples/mixed-grain-example/reproducibility/`

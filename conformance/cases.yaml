@@ -305,3 +305,21 @@
     where: {code_value: ground_count}
     column: term_iri
     value: https://w3id.org/gcdfo/salmon#Type1
+
+- id: shared_vocabulary_terms_exist
+  needs_network: true
+  change: Record an address that no vocabulary declares as the entity of spawners.
+  edits:
+  - set_cell: metadata/column_dictionary.csv
+    where: {column_name: spawners}
+    column: entity_iri
+    value: https://w3id.org/smn/InventedTermXyz123
+
+- id: shared_vocabulary_terms_exist__another_spelling
+  needs_network: true
+  change: Record the http form of smn:Stock as the observation unit of the table.
+  edits:
+  - set_cell: metadata/tables.csv
+    where: {table_id: spawner_counts}
+    column: observation_unit_iri
+    value: http://w3id.org/smn/Stock

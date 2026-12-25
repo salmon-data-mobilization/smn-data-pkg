@@ -140,6 +140,8 @@ Identifiers are `dataset_id`, `table_id`, `column_name`, and
 - `observation_structure_id` follows the same allowed-character rule and must be
   unique within its `dataset_id` and `table_id`.
 
+An IRI field that names a term of the Salmon Domain Ontology or of the DFO Salmon Ontology must hold the exact IRI of a term that exists: `https://w3id.org/smn/<name>` or `https://w3id.org/gcdfo/salmon#<name>`. An invented name is invalid, and so is another spelling of a real term, such as `smn:Stock` or an `http` address. A web request can't show this, because both sites answer for any name, so validators read a list of the terms (`vocabulary/shared-vocabulary-terms.csv` here). A retired term gives a warning and not an error. The rule is `shared_vocabulary_terms_exist` in `schema/sdp.rules.yaml`.
+
 ## Data types
 
 Value types used in `column_dictionary.csv`:

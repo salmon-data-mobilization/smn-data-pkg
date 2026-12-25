@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 import jsonschema
 
 import generate_artifacts
+from shared_vocabulary_terms import judge_term, load_shared_terms
 
 
 TABLE_ORDER = generate_artifacts.TABLE_ORDER
@@ -41,6 +42,10 @@ VOCABULARY_IRIS = {
     "smn": re.compile(r"https?://w3id\.org/smn(#|/|$)"),
     "gcdfo": re.compile(r"https?://w3id\.org/gcdfo/salmon(#|$)"),
 }
+
+# The rule that a term of smn or gcdfo exists. It asks another list than the one
+# above: the list that metasalmon and metasalmonpy ship.
+TERM_EXISTS_RULE = "shared_vocabulary_terms_exist"
 
 # What a field asks for, by the kind of term that it takes.
 WANTED_TYPES = {
@@ -150,11 +155,19 @@ class Validator:
             "methods and protocols of smn or gcdfo": 0,
             "statistical modifiers of smn or gcdfo": 0,
             "method codes of smn or gcdfo": 0,
+            "addresses of terms of smn or gcdfo": 0,
         }
         # IRIs from another vocabulary, which no rule here could check. They do
         # not make the package invalid, and main() prints them.
         self.unresolved: list[str] = []
+        # Terms that their vocabulary has deprecated or removed. They were real when
+        # the package was written, so they do not make it invalid either.
+        self.retired: list[str] = []
         self.vocabulary = load_vocabulary_terms()
+        self.shared_terms = load_shared_terms()
+        # The cells that a rule about methods or modifiers refused as absent, so that
+        # one wrong address is one error.
+        self._absent: set[str] = set()
 
         self._rule: str | None = None
 
@@ -181,6 +194,7 @@ class Validator:
         self.validate_metadata(data.metadata)
         self.validate_identity_and_joins(data)
         self.validate_vocabulary_terms(data.metadata)
+        self.validate_terms_exist(data.metadata)
         self.validate_descriptor(data)
         return self.errors
 
@@ -315,10 +329,8 @@ class Validator:
             self.validate_license_value(value, location)
 
         if field["name"] in IRI_FIELDS.get(table_name, ()):
-            values = value.split(";") if field["name"] == "constraint_iri" else [value]
-            for iri in values:
-                iri = iri.strip()
-                if iri and not is_absolute_iri(iri):
+            for iri in cell_iris(field["name"], value):
+                if not is_absolute_iri(iri):
                     self.error(f"{location} must be an absolute IRI; found {iri!r}.")
 
     def validate_temporal_value(self, value: str, location: str) -> None:
@@ -837,6 +849,7 @@ class Validator:
             source = f"{home} at commit {self.vocabulary.commits[home][:7]}"
             if kind is None:
                 self.error(f"{place} is absent: {source} does not declare it.")
+                self._absent.add(place)
             elif kind == "estimate_type":
                 self.error(
                     f"{place} is unreachable: it is gcdfo:EstimateType or a term below it, which "
@@ -848,6 +861,35 @@ class Validator:
                     f"{place} is unreachable: {source} declares it, and no skos:broader path "
                     f"from it ends at a resource typed {WANTED_TYPES[wanted]}."
                 )
+
+    def validate_terms_exist(self, metadata: dict[str, list[dict[str, str]]]) -> None:
+        """Refuse an address where a term of smn or gcdfo would be, and there is none.
+
+        Every IRI field is asked, also the ones that a rule about methods or
+        modifiers reads: such a rule leaves out another spelling of an address.
+        """
+        with self.checking(TERM_EXISTS_RULE):
+            for table_name, fields in IRI_FIELDS.items():
+                path = self.schemas[table_name]["sdp:path"]
+                for row_index, row in enumerate(metadata[table_name], start=2):
+                    for field in fields:
+                        for iri in cell_iris(field, normalize_cell(row.get(field))):
+                            outcome, detail = judge_term(iri, self.shared_terms)
+                            if outcome is None:
+                                continue
+                            self.looked_at["addresses of terms of smn or gcdfo"] += 1
+                            place = f"{path} row {row_index} field {field}: {iri}"
+                            if outcome == "listed" or place in self._absent:
+                                continue
+                            if outcome == "retired":
+                                self.retired.append(f"{place} {detail}")
+                                continue
+                            self.error(f"{place} {detail}")
+                            # The refusal says more than "not checked" does.
+                            self.unresolved = [
+                                message for message in self.unresolved
+                                if not message.startswith(f"{place} ")
+                            ]
 
     def validate_safe_table_path(self, file_name: str, location: str) -> Path | None:
         if is_blank(file_name):
@@ -1329,6 +1371,12 @@ def normalize_typed_cell(value: object, field_type: str) -> str:
     return text
 
 
+def cell_iris(field: str, value: str) -> list[str]:
+    """The IRIs of one cell. Only constraint_iri holds more than one."""
+    values = value.split(";") if field == "constraint_iri" else [value]
+    return [iri.strip() for iri in values if iri.strip()]
+
+
 def is_blank(value: object) -> bool:
     return normalize_cell(value) == ""
 
@@ -1520,6 +1568,8 @@ def main(argv: Iterable[str] | None = None) -> int:
             print(f"Warning: the package has none of these, so nothing checked them: {'; '.join(missing)}")
     for message in validator.unresolved:
         print(f"Not checked: {message}")
+    for message in validator.retired:
+        print(f"Warning: {message}")
     return 1 if errors else 0
 
 

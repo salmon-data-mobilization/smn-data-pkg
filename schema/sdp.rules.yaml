@@ -115,6 +115,21 @@ rules:
     different variables - and resolves to an I-ADOPT StatisticalModifier concept
     (recommended vocabulary smn:StatisticalModifierScheme). A method is never
     recorded here.
+- id: shared_vocabulary_terms_exist
+  severity: error
+  description: >-
+    An IRI field that holds an address where a term of the Salmon Domain Ontology
+    (https://w3id.org/smn/<name>) or of the DFO Salmon Ontology
+    (https://w3id.org/gcdfo/salmon#<name>) would be must hold the exact IRI of a
+    term that the vocabulary declares. The field is any IRI field of the metadata
+    CSV files. A name that the vocabulary does not declare is refused, and so is
+    another spelling of a real term, such as http for https, another letter case or
+    the short form smn:Stock, because a join on it finds nothing. A request to the
+    address cannot decide this: both sites answer HTTP 200 for any name. A term that
+    its vocabulary has deprecated or removed is reported and not refused, because it
+    was real when the package was written. An IRI of another vocabulary is outside
+    this rule, and so are the address of the ontology itself, of a version, and of a
+    module or profile below the namespace.
 # Same condition, refused edge and three outcomes as
 # methods_are_sosa_procedures; rationale in
 # docs/adr/0002-sosa-procedure-reachability.md
