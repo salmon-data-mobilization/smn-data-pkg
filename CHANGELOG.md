@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A test keeps each earlier version of the published profile unchanged. The documents call v0.2 frozen, but nothing checked it.
 - `LICENSE`: the specification is licensed under CC BY 4.0. The repository had no license file, although the README linked to one.
 - `CITATION.cff`, which gives the title, author, abstract, keywords and license that GitHub's citation box and a Zenodo archive of a release read.
-- A test keeps each earlier version of the published profile unchanged. The documents call v0.2 frozen, but nothing checked it.
 
 ### Changed
 - The README names the Salmon Domain Ontology as the shared layer that columns and codes link to, and its Related Projects links point at the current repositories; the old links returned 404.
