@@ -61,9 +61,11 @@ All three accept the good package. These broken packages of the set pass in at l
 
 ## What is not in the set
 
-More differences under a rule that is declared:
+These are the differences found so far. There can be more.
 
-- **Other values in `datapackage.json`.** `scripts/validate_package.py` also accepts, and metasalmon and metasalmonpy also refuse, a data resource with another `name` or `description` than `metadata/tables.csv`, a second resource for the same file, a resource for a data file that `metadata/tables.csv` does not declare, and a contact without the `contact_org` of `metadata/dataset.csv`. The other way round, metasalmon and metasalmonpy accept another `column_role`, and an extra key in `constraints`. The four cases above stand for these.
+Under a rule that is declared:
+
+- **Other values in `datapackage.json`.** `scripts/validate_package.py` also accepts, and metasalmon and metasalmonpy also refuse, a data resource with another `name` or `description` than `metadata/tables.csv`, a second resource for the same file, a resource for a data file that `metadata/tables.csv` does not declare, and a contact without the `contact_org` of `metadata/dataset.csv`. The other way round, metasalmon and metasalmonpy accept another `column_role`, an extra key in `constraints`, and an entry in `schema.fields` that is not an object. The four cases above stand for these.
 - **A `component_order` of `4.0`.** `scripts/validate_package.py` and metasalmon refuse it, metasalmon without a rule id. metasalmonpy accepts it.
 - **A `sosa:usedProcedure` component that is not an attribute.** All three refuse it under `observation_components_reference_columns`. `row_varying_procedures_use_codes` states it too, so no package can break only one of the two rules.
 
