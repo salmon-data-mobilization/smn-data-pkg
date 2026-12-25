@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The README names the Salmon Domain Ontology as the shared layer that columns and codes link to, and its Related Projects links point at the current repositories; the old links returned 404.
 
+### Fixed
+- The examples name the QUDT unit with QUDT's own IRI, `http://qudt.org/vocab/unit/INDIV`. They used the `https` form, which opens the same page but is a different IRI, so a join on it finds nothing. No rule changes: a package that uses the `https` form is still valid. A test keeps the examples and templates on the `http` form.
+
 ## [sdp-0.3.3] - 2026-11-24
 
 ### Changed

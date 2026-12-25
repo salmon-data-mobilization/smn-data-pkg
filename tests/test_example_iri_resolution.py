@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import re
+import tempfile
 import unittest
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -43,6 +45,24 @@ def require_rdf_type(graph: Graph, iri: str, expected_type: URIRef) -> None:
         raise AssertionError(f"{iri} has no rdf:type {expected_type} in its Turtle document")
 
 
+def https_qudt_terms(directory: Path) -> list[str]:
+    """Each QUDT term that a CSV or JSON file below ``directory`` names with https.
+
+    QUDT names its terms with http, such as http://qudt.org/vocab/unit/INDIV. The
+    https address opens the same page and is a different IRI, so a join on it finds
+    nothing. A versioned address, such as https://qudt.org/3.1.1/vocab/unit/, is a
+    document and not a term.
+    """
+    return [
+        f"{path.relative_to(directory).as_posix()}: {iri}"
+        for path in sorted(directory.rglob("*"))
+        if path.suffix in {".csv", ".json"}
+        for iri in re.findall(
+            r"https://(?:www\.)?qudt\.org/vocab/[^\s\",;]*", path.read_text(encoding="utf-8")
+        )
+    ]
+
+
 def fetch_turtle(iri: str) -> Graph:
     """Dereference a term's document with Turtle negotiation and a short timeout."""
     document_iri, _ = urldefrag(iri)
@@ -59,6 +79,26 @@ class ExampleIriResolutionTests(unittest.TestCase):
         self.assertEqual("owl_class", row["term_type"])
         self.assertEqual(NATURAL_ORIGIN, row["constraint_iri"])
         self.assertEqual(ABUNDANCE, row["property_iri"])
+
+    def test_examples_and_templates_name_qudt_terms_with_http(self) -> None:
+        self.assertEqual("http://qudt.org/vocab/unit/INDIV", spawner_row()["unit_iri"])
+        for name in ("examples", "templates"):
+            with self.subTest(directory=name):
+                self.assertTrue(list((ROOT / name).rglob("*.csv")))
+                self.assertEqual([], https_qudt_terms(ROOT / name))
+
+    def test_the_https_form_of_a_qudt_term_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "column_dictionary.csv").write_text(
+                "unit_iri,source\n"
+                "https://qudt.org/vocab/unit/INDIV,https://qudt.org/3.1.1/vocab/unit/\n"
+                "http://qudt.org/vocab/unit/INDIV,\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                ["column_dictionary.csv: https://qudt.org/vocab/unit/INDIV"],
+                https_qudt_terms(Path(folder)),
+            )
 
     def test_type_check_rejects_missing_fragment_and_wrong_type_offline(self) -> None:
         graph = Graph().parse(
