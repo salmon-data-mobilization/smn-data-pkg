@@ -64,7 +64,7 @@ def require_procedure(graph: Graph, iri: str) -> None:
 
 
 def unread_selections(path: Path) -> list[str]:
-    """Each row of a review file that the strict check of metasalmon and metasalmonpy does not read.
+    """Each row of a review file that metasalmon and metasalmonpy do not read.
 
     Neither can read a file that has no ``decision`` or ``iri`` column. Both skip a
     row whose decision is not exactly ``accepted``, with no message.

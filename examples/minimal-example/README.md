@@ -13,7 +13,7 @@ This is a minimal example of a Salmon Data Package (SDP) demonstrating the struc
 
 ## Dataset Description
 
-This example package contains metadata for a sample of coho escapement records from PFMA 29 (Fraser River watershed) exported from NuSEDS (New Salmon Escapement Database System).
+This example package describes two rows in the format of the coho escapement records that NuSEDS (New Salmon Escapement Database System) exports for PFMA 29 (Fraser River watershed). The rows are invented, so no count or date here is a real one. The creator, contact and source in `metadata/dataset.csv` show how to fill those fields, and do not say where these two rows come from.
 
 `metadata/dataset.csv` also demonstrates optional discovery/export fields (`contact_org`, `contact_position`, `update_frequency`, `topic_categories`, `keywords`, `security_classification`) that support downstream catalog export (for example EDH/GeoNetwork) without requiring source database schema changes.
 

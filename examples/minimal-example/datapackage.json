@@ -3,7 +3,7 @@
   "name": "nuseds-fraser-coho-sample",
   "id": "10.1234/nuseds_fraser_coho_sample",
   "title": "NuSEDS Fraser-area coho excerpt (sample)",
-  "description": "Two-row sample of coho escapement records from PFMA 29 NuSEDS export for demonstration",
+  "description": "Two invented rows in the format of a NuSEDS coho escapement export, for demonstration",
   "licenses": [
     {
       "name": "OGL-Canada-2.0",
