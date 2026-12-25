@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import csv
 import io
 import json
@@ -168,8 +169,67 @@ class StrictValidationTests(unittest.TestCase):
             "'Fraser-area coho escapement estimates (sample)'; found 'Another label'"
         )
 
+        self.edit_descriptor(lambda one: data_resource(one).update(title=""))
+        self.assertHasError("(sample)'; found ''")
+
         self.edit_descriptor(lambda one: data_resource(one).pop("title"))
         self.assertEqual([], self.errors())
+
+    def test_two_tables_may_share_a_data_file(self) -> None:
+        for name in ("tables", "column_dictionary", "codes"):
+            path = self.package_path / "metadata" / f"{name}.csv"
+            rows = read_csv(path)
+            second = [{**row, "table_id": "second_table"} for row in rows]
+            if name == "tables":
+                second[0]["table_label"] = "Second label"
+            write_csv(path, rows + second, rows[0].keys())
+
+        def add_resource(descriptor: dict) -> None:
+            resource = copy.deepcopy(data_resource(descriptor))
+            resource.update(name="second_table", title="Second label")
+            descriptor["resources"].append(resource)
+
+        self.edit_descriptor(add_resource)
+        self.assertIn(
+            "Checked: data resource titles 2; data files of metadata/tables.csv 1;", self.output()
+        )
+        self.edit_descriptor(lambda one: one["resources"].reverse())
+        self.assertIn("Checked: data resource titles 2;", self.output())
+
+        for name, label in (
+            ("nuseds_fraser_coho", "Fraser-area coho escapement estimates (sample)"),
+            ("second_table", "Second label"),
+        ):
+            with self.subTest(name):
+                self.edit_descriptor(lambda one: named_resource(one, name).update(title="Wrong"))
+                (error,) = self.errors()
+                self.assertIn(f"table_label {label!r}; found 'Wrong'", error)
+                self.edit_descriptor(lambda one: named_resource(one, name).update(title=label))
+
+    def test_a_data_resource_with_another_name_is_found_by_its_path(self) -> None:
+        self.edit_descriptor(lambda one: data_resource(one).update(name="another_name"))
+        self.assertEqual([], self.errors())
+
+        self.edit_descriptor(lambda one: data_resource(one).update(title="Another label"))
+        self.assertHasError("found 'Another label'")
+
+    def test_descriptor_may_not_list_a_data_file_more_often_than_the_tables_do(self) -> None:
+        def add_stale_resource(descriptor: dict) -> None:
+            resource = copy.deepcopy(data_resource(descriptor))
+            resource["name"] = "stale"
+            resource["schema"]["fields"].pop()
+            descriptor["resources"].append(resource)
+
+        self.edit_descriptor(add_stale_resource)
+        for order in ("last", "first"):
+            with self.subTest(order):
+                (error,) = self.errors()
+                self.assertIn(
+                    "has 2 resources for data/nuseds-fraser-coho-sample.csv, and "
+                    "metadata/tables.csv declares 1 there",
+                    error,
+                )
+            self.edit_descriptor(lambda one: one["resources"].reverse())
 
     def test_descriptor_temporal_coverage_must_be_the_dataset_dates(self) -> None:
         self.edit_descriptor(lambda one: one.update(temporal={"start": "1996", "end": "2024"}))
@@ -823,6 +883,11 @@ def data_resource(descriptor: dict) -> dict:
         if resource.get("path", "").startswith("data/"):
             return resource
     raise AssertionError("descriptor has no data resource")
+
+
+def named_resource(descriptor: dict, name: str) -> dict:
+    (resource,) = [one for one in descriptor["resources"] if one["name"] == name]
+    return resource
 
 
 def dictionary_row(package_path: Path, column_name: str) -> dict[str, str]:

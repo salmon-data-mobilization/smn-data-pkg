@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -146,6 +146,7 @@ class Validator:
         self.looked_at = {
             "data resource titles": 0,
             "temporal values in datapackage.json": 0,
+            "data files of metadata/tables.csv": 0,
             "methods and protocols of smn or gcdfo": 0,
             "statistical modifiers of smn or gcdfo": 0,
             "method codes of smn or gcdfo": 0,
@@ -1053,14 +1054,15 @@ class Validator:
         if not isinstance(resources, list):
             self.error("datapackage.json resources must be an array.")
             return
-        resources_by_path = {
-            resource.get("path"): resource
+        with_path = [
+            resource
             for resource in resources
             if isinstance(resource, dict) and isinstance(resource.get("path"), str)
-        }
+        ]
+        resources_by_path = {resource["path"]: resource for resource in with_path}
 
         self.validate_descriptor_metadata_resources(resources_by_path)
-        self.validate_descriptor_data_resources(resources_by_path, data)
+        self.validate_descriptor_data_resources(with_path, resources_by_path, data)
 
     def validate_descriptor_license(self, descriptor: dict, dataset: dict[str, str]) -> None:
         license_text = normalize_cell(dataset.get("license"))
@@ -1170,16 +1172,37 @@ class Validator:
                     )
 
     def validate_descriptor_data_resources(
-        self, resources_by_path: dict[str, dict], data: PackageData
+        self, resources: list[dict], resources_by_path: dict[str, dict], data: PackageData
     ) -> None:
         metadata = data.metadata
         columns_by_table: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
         for column in metadata["column_dictionary"]:
             columns_by_table[(column.get("dataset_id", ""), column.get("table_id", ""))].append(column)
 
+        # Two tables can share a data file, and each has its own resource. So the
+        # name tells them apart, and the path alone counts only where no resource
+        # at that path has the table_id as its name.
+        resources_by_path_and_name = {
+            (resource["path"], normalize_cell(resource.get("name"))): resource
+            for resource in resources
+        }
+        # With more resources than tables at a path, one of them would be compared
+        # with nothing.
+        listed = Counter(resource["path"] for resource in resources)
+        declared = Counter(table.get("file_name", "") for table in metadata["tables"])
+        self.looked_at["data files of metadata/tables.csv"] += len(declared)
+        for path, tables in declared.items():
+            if listed[path] > tables:
+                self.error(
+                    f"datapackage.json has {listed[path]} resources for {path}, and "
+                    f"metadata/tables.csv declares {tables} there."
+                )
+
         for table in metadata["tables"]:
             path = table.get("file_name", "")
-            resource = resources_by_path.get(path)
+            resource = resources_by_path_and_name.get(
+                (path, normalize_cell(table.get("table_id"))), resources_by_path.get(path)
+            )
             if resource is None:
                 self.error(f"datapackage.json resources must include data resource {path}.")
                 continue
