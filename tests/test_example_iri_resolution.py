@@ -30,7 +30,7 @@ ESTIMATE_METHODS = {
     "expanded_count": "https://w3id.org/gcdfo/salmon#ExpansionMathematicalOperations",
 }
 SOSA_PROCEDURE = URIRef("http://www.w3.org/ns/sosa/Procedure")
-FETCH_TIMEOUT_SECONDS = 5
+FETCH_TIMEOUT_SECONDS = 10
 
 
 def read_rows(path: Path) -> list[dict[str, str]]:
@@ -123,11 +123,17 @@ def https_qudt_terms(directory: Path) -> list[str]:
 
 
 def fetch_turtle(iri: str) -> Graph:
-    """Dereference a term's document with Turtle negotiation and a short timeout."""
+    """Dereference a term's document with Turtle negotiation, and try once more after a slow reply."""
     document_iri, _ = urldefrag(iri)
     request = Request(document_iri, headers={"Accept": "text/turtle"})
-    with urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
-        document = response.read()
+    try:
+        with urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
+            document = response.read()
+    except HTTPError:
+        raise
+    except (URLError, TimeoutError, OSError):
+        with urlopen(request, timeout=2 * FETCH_TIMEOUT_SECONDS) as response:
+            document = response.read()
     return Graph().parse(data=document, format="turtle", publicID=document_iri)
 
 
