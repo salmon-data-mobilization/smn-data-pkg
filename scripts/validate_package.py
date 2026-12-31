@@ -9,11 +9,12 @@ import json
 import re
 import sys
 from collections import defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
-from typing import Iterable
+from typing import Iterable, Iterator
 from urllib.parse import urlparse
 
 import jsonschema
@@ -114,9 +115,24 @@ class Validator:
         self.bundle = generate_artifacts.load_schema_bundle()
         self.schemas = self.bundle["metadata_schemas"]
         self.errors: list[str] = []
+        # The schema/sdp.rules.yaml id behind each entry of `errors`, or None
+        # for a check no rule states, such as a CSV header or a field's type.
+        self.error_rule_ids: list[str | None] = []
 
-    def error(self, message: str) -> None:
+        self._rule: str | None = None
+
+    def error(self, message: str, rule: str | None = None) -> None:
         self.errors.append(message)
+        self.error_rule_ids.append(rule or self._rule)
+
+    @contextmanager
+    def checking(self, rule: str) -> Iterator[None]:
+        """Every error raised inside belongs to `rule`."""
+        self._rule = rule
+        try:
+            yield
+        finally:
+            self._rule = None
 
     def validate(self) -> list[str]:
         if not self.package_path.exists():
@@ -201,7 +217,8 @@ class Validator:
         ]
         if categorical_columns and not (self.package_path / "metadata" / "codes.csv").exists():
             self.error(
-                "metadata/codes.csv is required because column_dictionary.csv has categorical columns."
+                "metadata/codes.csv is required because column_dictionary.csv has categorical columns.",
+                rule="codes_required_for_categorical_columns",
             )
 
         for row_index, row in enumerate(metadata["column_dictionary"], start=2):
@@ -211,14 +228,16 @@ class Validator:
                         self.error(
                             "metadata/column_dictionary.csv row "
                             f"{row_index} measurement column {row.get('column_name', '<blank>')} "
-                            f"requires {field_name}."
+                            f"requires {field_name}.",
+                            rule="measurement_columns_require_iadopt_fields",
                         )
 
         for row_index, row in enumerate(metadata["codes"], start=2):
             if is_blank(row.get("code_value")) and is_blank(row.get("vocabulary_iri")):
                 self.error(
                     "metadata/codes.csv row "
-                    f"{row_index} requires code_value unless vocabulary_iri is provided."
+                    f"{row_index} requires code_value unless vocabulary_iri is provided.",
+                    rule="code_value_required_without_vocabulary_iri",
                 )
 
     def validate_field_value(
@@ -326,7 +345,10 @@ class Validator:
             tables_by_key[key] = row
 
             file_name = row.get("file_name", "")
-            target = self.validate_safe_table_path(file_name, f"metadata/tables.csv row {row_index}")
+            with self.checking("table_file_paths_exist"):
+                target = self.validate_safe_table_path(
+                    file_name, f"metadata/tables.csv row {row_index}"
+                )
             if target is not None:
                 header, rows = read_data_csv(target, self)
                 data.data_headers[row.get("table_id", "")] = header
@@ -383,7 +405,8 @@ class Validator:
         if structures_present != components_present:
             self.error(
                 "metadata/structure/observation_structures.csv and "
-                "metadata/structure/observation_components.csv must be present together."
+                "metadata/structure/observation_components.csv must be present together.",
+                rule="observation_structure_files_are_paired",
             )
         if not structures_present or not components_present:
             return
@@ -435,14 +458,16 @@ class Validator:
             if column_key not in columns_by_key:
                 self.error(
                     "metadata/structure/observation_components.csv row "
-                    f"{row_index} references unknown column {component.get('column_name')!r}."
+                    f"{row_index} references unknown column {component.get('column_name')!r}.",
+                    rule="observation_components_reference_columns",
                 )
 
             order_key = structure_key + (component.get("component_order", ""),)
             if order_key in seen_component_orders:
                 self.error(
                     "metadata/structure/observation_components.csv row "
-                    f"{row_index} duplicates component_order within {structure_key!r}."
+                    f"{row_index} duplicates component_order within {structure_key!r}.",
+                    rule="observation_component_order",
                 )
             seen_component_orders.add(order_key)
 
@@ -450,7 +475,8 @@ class Validator:
             if bound_column_key in seen_component_columns:
                 self.error(
                     "metadata/structure/observation_components.csv row "
-                    f"{row_index} binds column {component.get('column_name')!r} more than once."
+                    f"{row_index} binds column {component.get('column_name')!r} more than once.",
+                    rule="observation_component_order",
                 )
             seen_component_columns.add(bound_column_key)
             components_by_structure[structure_key].append(component)
@@ -466,7 +492,8 @@ class Validator:
             if len(measure_components) != 1:
                 self.error(
                     f"Observation structure {structure_key!r} must have exactly one measure component; "
-                    f"found {len(measure_components)}."
+                    f"found {len(measure_components)}.",
+                    rule="one_measure_per_observation_structure",
                 )
             dimension_count = sum(
                 component.get("component_role") == "dimension"
@@ -475,7 +502,8 @@ class Validator:
             if dimension_count < 1:
                 self.error(
                     f"Observation structure {structure_key!r} must have at least one "
-                    "dimension component."
+                    "dimension component.",
+                    rule="dimensions_define_measure_grain",
                 )
 
             orders = sorted(
@@ -486,7 +514,8 @@ class Validator:
             if orders != list(range(1, len(components) + 1)):
                 self.error(
                     f"Observation structure {structure_key!r} component_order values must be "
-                    f"contiguous from 1; found {orders}."
+                    f"contiguous from 1; found {orders}.",
+                    rule="observation_component_order",
                 )
 
             for component in components:
@@ -497,12 +526,14 @@ class Validator:
                     if column is not None and column.get("column_role") != "measurement":
                         self.error(
                             f"Observation structure {structure_key!r} measure component "
-                            f"{component.get('column_name')!r} must bind a measurement column."
+                            f"{component.get('column_name')!r} must bind a measurement column.",
+                            rule="observation_components_reference_columns",
                         )
                     if column_key in measure_bindings:
                         self.error(
                             f"Measurement column {column_key!r} is bound as the measure of more "
-                            "than one observation structure."
+                            "than one observation structure.",
+                            rule="one_measure_per_observation_structure",
                         )
                     measure_bindings[column_key] = structure_key
                 if role in {"measure", "dimension"} and parse_bool(
@@ -510,18 +541,21 @@ class Validator:
                 ) is not True:
                     self.error(
                         f"Observation structure {structure_key!r} {role} component "
-                        f"{component.get('column_name')!r} must set required_when_observed to TRUE."
+                        f"{component.get('column_name')!r} must set required_when_observed to TRUE.",
+                        rule="dimensions_define_measure_grain",
                     )
                 if component.get("component_relation_iri") == SOSA_USED_PROCEDURE:
                     if role != "attribute":
                         self.error(
                             f"Observation structure {structure_key!r} sosa:usedProcedure "
-                            "component must have component_role attribute."
+                            "component must have component_role attribute.",
+                            rule="observation_components_reference_columns",
                         )
                     if column is not None and column.get("column_role") != "categorical":
                         self.error(
                             f"Observation structure {structure_key!r} sosa:usedProcedure "
-                            "component must bind a categorical column."
+                            "component must bind a categorical column.",
+                            rule="observation_components_reference_columns",
                         )
 
             if len(measure_components) == 1:
@@ -544,7 +578,8 @@ class Validator:
             self.error(
                 "When observation structures are present, every measurement column "
                 "must be bound as exactly one measure; missing "
-                f"{missing_measurements!r}."
+                f"{missing_measurements!r}.",
+                rule="one_measure_per_observation_structure",
             )
 
     def validate_structure_data(
@@ -608,13 +643,15 @@ class Validator:
                     self.error(
                         f"Observation structure {structure_key!r} sosa:usedProcedure code "
                         f"{code_value!r} in column {column_name!r} requires a term_iri in "
-                        "metadata/codes.csv."
+                        "metadata/codes.csv.",
+                        rule="row_varying_procedures_use_codes",
                     )
                 elif not is_absolute_iri(method_iri):
                     self.error(
                         f"Observation structure {structure_key!r} sosa:usedProcedure code "
                         f"{code_value!r} term_iri must be an absolute IRI resolving to a "
-                        f"shared-vocabulary sosa:Procedure concept: {method_iri!r}."
+                        f"shared-vocabulary sosa:Procedure concept: {method_iri!r}.",
+                        rule="row_varying_procedures_use_codes",
                     )
 
         component_columns = {
@@ -637,7 +674,8 @@ class Validator:
                         self.error(
                             f"{table_id} row {row_index} observation structure "
                             f"{structure_key[2]!r} component {column_name!r} is empty but "
-                            "required_when_observed is TRUE."
+                            "required_when_observed is TRUE.",
+                            rule="dimensions_define_measure_grain",
                         )
 
             dimension_values = tuple(
@@ -664,7 +702,8 @@ class Validator:
                     self.error(
                         f"Observation structure {structure_key!r} has conflicting values at "
                         f"dimension tuple {dimension_values!r}: {previous!r} and "
-                        f"{invariant_values!r}."
+                        f"{invariant_values!r}.",
+                        rule="dimensions_define_measure_grain",
                     )
                 else:
                     values_by_dimensions[dimension_values] = invariant_values
@@ -685,13 +724,15 @@ class Validator:
                     self.error(
                         f"Observation structure {structure_key!r} sosa:usedProcedure code "
                         f"{code_value!r} in column {column_name!r} requires a term_iri in "
-                        "metadata/codes.csv."
+                        "metadata/codes.csv.",
+                        rule="row_varying_procedures_use_codes",
                     )
                 elif not is_absolute_iri(method_iri):
                     self.error(
                         f"Observation structure {structure_key!r} sosa:usedProcedure code "
                         f"{code_value!r} term_iri must be an absolute IRI resolving to a "
-                        f"shared-vocabulary sosa:Procedure concept: {method_iri!r}."
+                        f"shared-vocabulary sosa:Procedure concept: {method_iri!r}.",
+                        rule="row_varying_procedures_use_codes",
                     )
 
     def validate_safe_table_path(self, file_name: str, location: str) -> Path | None:
@@ -759,6 +800,10 @@ class Validator:
     ) -> None:
         for table in table_rows:
             table_id = table.get("table_id", "")
+            if table_id not in data.data_headers:
+                # The file could not be read, which is already an error. It has
+                # no header to compare.
+                continue
             table_key = (table.get("dataset_id", ""), table_id)
             dictionary_rows = columns_by_table[table_key]
             expected_header = [row["column_name"] for row in dictionary_rows]
@@ -767,7 +812,8 @@ class Validator:
                 self.error(
                     f"{table.get('file_name')} header must exactly match "
                     "metadata/column_dictionary.csv rows for table "
-                    f"{table_id!r}; expected {expected_header}, found {actual_header}."
+                    f"{table_id!r}; expected {expected_header}, found {actual_header}.",
+                    rule="column_dictionary_matches_data_headers",
                 )
 
             for data_index, data_row in enumerate(data.data_rows.get(table_id, []), start=2):
@@ -832,6 +878,11 @@ class Validator:
             else:
                 code_rows_by_key[code_key] = code
 
+        if not (self.package_path / self.schemas["codes"]["sdp:path"]).exists():
+            # A missing codes.csv is already an error where a categorical column
+            # needs one. It does not become an error for every value as well.
+            return
+
         for table_key, dictionary_rows in columns_by_table.items():
             table_id = table_key[1]
             categorical_names = [
@@ -864,6 +915,10 @@ class Validator:
         if descriptor.get("profile") != PROFILE_URL:
             self.error(f"datapackage.json profile must be {PROFILE_URL}.")
 
+        with self.checking("datapackage_consistent_with_csv_metadata"):
+            self.validate_descriptor_agreement(descriptor, data)
+
+    def validate_descriptor_agreement(self, descriptor: dict, data: PackageData) -> None:
         metadata = data.metadata
         dataset = metadata["dataset"][0] if len(metadata["dataset"]) == 1 else {}
         if dataset:

@@ -3,7 +3,7 @@
   "name": "nuseds-fraser-coho-sample",
   "id": "10.1234/nuseds_fraser_coho_sample",
   "title": "NuSEDS Fraser-area coho excerpt (sample)",
-  "description": "Thirty-row sample of coho escapement records from PFMA 29 NuSEDS export for demonstration",
+  "description": "Two invented rows in the format of a NuSEDS coho escapement export, for demonstration",
   "licenses": [
     {
       "name": "OGL-Canada-2.0",
@@ -105,8 +105,8 @@
           },
           {
             "name": "ANALYSIS_YR",
-            "title": "Run year",
-            "description": "Brood/run year of escapement estimate",
+            "title": "Analysis year",
+            "description": "The year the estimate is for. Surveys may have continued into the following calendar year.",
             "type": "integer",
             "constraints": {
               "required": true
@@ -130,7 +130,7 @@
           {
             "name": "NATURAL_SPAWNERS_TOTAL",
             "title": "Total natural spawners",
-            "description": "Estimated total natural-origin spawners",
+            "description": "Estimated number of natural spawners, adults and jacks. Natural says where the fish spawn, not where they come from: NuSEDS counts them apart from artificial spawners such as hatchery broodstock.",
             "type": "integer"
           },
           {
