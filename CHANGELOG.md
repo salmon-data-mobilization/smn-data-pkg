@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A test keeps each earlier version of the published profile unchanged. The documents call v0.2 frozen, but nothing checked it.
 - `LICENSE`: the specification is licensed under CC BY 4.0. The repository had no license file, although the README linked to one.
 - `CITATION.cff`, which gives the title, author, abstract, keywords and license that GitHub's citation box and a Zenodo archive of a release read.
 - `conformance/`: packages that every SDP validator can run, one that meets every rule and at least one broken package for each rule in `schema/sdp.rules.yaml`, with the expected verdicts in `conformance/sdp-conformance.json`. CI runs `scripts/validate_package.py` on them. It does not refuse five of them yet: three need it to read a vocabulary, and in two a value in `datapackage.json` disagrees with `metadata/tables.csv` or `metadata/dataset.csv`. `conformance/known-gaps.json` lists them (hub item S-01).
