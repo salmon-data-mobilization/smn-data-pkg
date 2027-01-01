@@ -72,7 +72,7 @@
       "name": "nuseds_fraser_coho",
       "path": "data/nuseds-fraser-coho-sample.csv",
       "title": "Fraser-area coho escapement estimates (sample)",
-      "description": "Sample of NuSEDS coho escapement records for PFMA 29",
+      "description": "Sample of NuSEDS coho escapement records for NuSEDS Area 29",
       "schema": {
         "primaryKey": "POP_ID",
         "fields": [

@@ -121,7 +121,7 @@
           {
             "name": "total_spawners",
             "title": "Total spawners",
-            "description": "Spawner abundance for the brood year",
+            "description": "Number of spawners in the brood year - the parents of that brood",
             "type": "integer",
             "constraints": {
               "required": true

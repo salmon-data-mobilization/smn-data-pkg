@@ -45,6 +45,7 @@ MIXED_GRAIN_TERMS = {
         f"https://w3id.org/gcdfo/salmon#RecruitStageContext;{SMN}BroodYearBasis",
     ),
 }
+PLACEHOLDER = re.compile(r"https?://(?:www\.)?example\.|\b10\.1234/")
 SOSA_PROCEDURE = URIRef("http://www.w3.org/ns/sosa/Procedure")
 FETCH_TIMEOUT_SECONDS = 10
 
@@ -194,9 +195,11 @@ class ExampleIriResolutionTests(unittest.TestCase):
             for folder in ("examples", "templates")
             for path in sorted((ROOT / folder).rglob("*"))
             if path.suffix in {".csv", ".json"}
-            and re.search(r"https?://(?:www\.)?example\.|\b10\.1234/", path.read_text(encoding="utf-8"))
+            and PLACEHOLDER.search(path.read_text(encoding="utf-8"))
         ]
         self.assertEqual([], found)
+        for placeholder in ("https://example.org/x", "http://www.example.com/x", "10.1234/x"):
+            self.assertTrue(PLACEHOLDER.search(placeholder), placeholder)
 
     def test_review_file_has_only_rows_that_the_packages_read(self) -> None:
         path = MIXED_GRAIN / "reproducibility" / "reviewed_semantic_selections.csv"
