@@ -1,7 +1,7 @@
 {
   "profile": "https://salmon-data-mobilization.github.io/smn-data-pkg/profiles/salmon-data-package/v0.3/profile.json",
   "name": "mixed-grain-stock-recruit",
-  "id": "https://example.org/datasets/mixed-grain-stock-recruit",
+  "id": "mixed-grain-stock-recruit",
   "title": "Mixed-grain stock-recruit example",
   "description": "Illustrative wide table with measure-specific observation grain",
   "licenses": [

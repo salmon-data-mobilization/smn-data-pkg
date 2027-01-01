@@ -31,6 +31,20 @@ ESTIMATE_METHODS = {
     "mark_recapture": "https://w3id.org/gcdfo/salmon#MarkRecaptureAnalysis",
     "expanded_count": "https://w3id.org/gcdfo/salmon#ExpansionMathematicalOperations",
 }
+SMN = "https://w3id.org/smn/"
+TERM_FIELDS = ("term_iri", "term_type", "property_iri", "entity_iri", "constraint_iri")
+MIXED_GRAIN_TERMS = {
+    "brood_year": (SMN + "broodYear", "", "", "", ""),
+    "return_year": (RETURN_YEAR, "", "", "", ""),
+    "total_spawners": (
+        SPAWNER_ABUNDANCE, "owl_class", ABUNDANCE, SMN + "Stock",
+        f"{SMN}SpawnerStageContext;{SMN}BroodYearBasis",
+    ),
+    "recruits": (
+        SMN + "RecruitAbundance", "owl_class", ABUNDANCE, SMN + "Stock",
+        f"https://w3id.org/gcdfo/salmon#RecruitStageContext;{SMN}BroodYearBasis",
+    ),
+}
 SOSA_PROCEDURE = URIRef("http://www.w3.org/ns/sosa/Procedure")
 FETCH_TIMEOUT_SECONDS = 10
 
@@ -165,6 +179,25 @@ class ExampleIriResolutionTests(unittest.TestCase):
         self.assertEqual(ESTIMATE_METHODS, {row["code_value"]: row["term_iri"] for row in rows})
         self.assertEqual({"skos_concept"}, {row["term_type"] for row in rows})
 
+    def test_mixed_grain_columns_use_shared_terms(self) -> None:
+        rows = read_rows(MIXED_GRAIN / "metadata" / "column_dictionary.csv")
+        self.assertEqual(
+            MIXED_GRAIN_TERMS,
+            {row["column_name"]: tuple(row[field] for field in TERM_FIELDS) for row in rows if row["term_iri"]},
+        )
+
+    def test_no_example_or_template_names_a_placeholder_address(self) -> None:
+        # People copy the examples, and an address at example.org opens no term.
+        # Retires when the strict check of the packages refuses such an address itself.
+        found = [
+            path.relative_to(ROOT).as_posix()
+            for folder in ("examples", "templates")
+            for path in sorted((ROOT / folder).rglob("*"))
+            if path.suffix in {".csv", ".json"}
+            and re.search(r"https?://(?:www\.)?example\.|\b10\.1234/", path.read_text(encoding="utf-8"))
+        ]
+        self.assertEqual([], found)
+
     def test_review_file_has_only_rows_that_the_packages_read(self) -> None:
         path = MIXED_GRAIN / "reproducibility" / "reviewed_semantic_selections.csv"
         self.assertTrue(read_rows(path))
@@ -277,6 +310,14 @@ class ExampleIriResolutionTests(unittest.TestCase):
             for code in read_rows(MIXED_GRAIN / "metadata" / "codes.csv")
         ]
         unit = read_rows(MINIMAL / "metadata" / "tables.csv")[0]["observation_unit_iri"]
+        mixed = [
+            (f"{field} of {column}", iri,
+             OWL.DatatypeProperty if column.endswith("_year") else SKOS.Concept if field == "constraint_iri" else OWL.Class)
+            for column, terms in MIXED_GRAIN_TERMS.items()
+            for field, value in zip(TERM_FIELDS, terms)
+            for iri in value.split(";")
+            if iri.startswith("http")
+        ]
         for field, iri, expected_type in (
             ("term_iri", row["term_iri"], OWL.Class),
             ("property_iri", row["property_iri"], OWL.Class),
@@ -284,6 +325,7 @@ class ExampleIriResolutionTests(unittest.TestCase):
             ("observation_unit_iri", unit, OWL.Class),
             (f"term_iri of {YEAR_COLUMN}", dictionary_row(YEAR_COLUMN)["term_iri"], OWL.DatatypeProperty),
             *methods,
+            *mixed,
         ):
             with self.subTest(field=field, iri=iri):
                 if iri == ABUNDANCE:

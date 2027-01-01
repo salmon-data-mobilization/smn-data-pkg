@@ -1,7 +1,7 @@
 {
   "profile": "https://salmon-data-mobilization.github.io/smn-data-pkg/profiles/salmon-data-package/v0.3/profile.json",
   "name": "nuseds-fraser-coho-sample",
-  "id": "10.1234/nuseds_fraser_coho_sample",
+  "id": "nuseds_fraser_coho_sample",
   "title": "NuSEDS Fraser-area coho excerpt (sample)",
   "description": "Two invented rows in the format of a NuSEDS coho escapement export, for demonstration",
   "licenses": [
@@ -93,8 +93,8 @@
           },
           {
             "name": "AREA",
-            "title": "PFMA area",
-            "description": "Pacific Fishery Management Area code",
+            "title": "DFO sub-district",
+            "description": "NuSEDS sub-district code",
             "type": "string"
           },
           {

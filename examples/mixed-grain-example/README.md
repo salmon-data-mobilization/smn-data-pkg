@@ -13,7 +13,7 @@ The example also shows both procedure patterns (sdp-0.3.0):
   produces each measure — so no per-column method metadata is needed.
 - `estimate_method` is a row-varying attribute bound with `sosa:usedProcedure`. Each of its codes names an estimate method of the DFO Salmon Ontology. Such an IRI must be declared by a shared vocabulary and must reach a resource typed `sosa:Procedure` through zero or more `skos:broader` steps. Direct typing qualifies at zero steps. These two reach `gcdfo:EstimateMethod` in one step.
 
-The `example.org` IRIs in `metadata/column_dictionary.csv` are placeholders. A real package replaces them with shared terms.
+Every term in `metadata/column_dictionary.csv` and `metadata/codes.csv` is a published term of the Salmon Domain Ontology (`smn`), the DFO Salmon Ontology (`gcdfo`) or QUDT, and its address opens. The data are invented, and `sdp@example.org` is not a real contact. `dataset_id` is a local identifier. A published package uses its DOI there, where it has one.
 
 `observation_unit_iri` in `metadata/tables.csv` is blank because no shared term exists for a stock-recruit record. The specification recommends this field and does not require it. The strict check of the R and Python packages (`require_iris`) refuses a blank, so this example does not pass that check.
 
